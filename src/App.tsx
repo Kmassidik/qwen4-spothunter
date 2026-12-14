@@ -25,22 +25,6 @@ interface AppProps {
   dbName?: string;
 }
 
-type Theme = 'light' | 'dark';
-
-function resolveTheme(): Theme {
-  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-}
-
-function initialTheme(): Theme {
-  try {
-    const saved = localStorage.getItem('spothunter-theme');
-    if (saved === 'light' || saved === 'dark') return saved;
-  } catch {
-    // storage unavailable
-  }
-  return resolveTheme();
-}
-
 export default function App({ dbName }: AppProps) {
   const [store, setStore] = useState<SpotStore | null>(null);
   const resolvedDbName = dbName ?? import.meta.env?.VITE_DB_NAME ?? 'spothunter';
@@ -64,21 +48,9 @@ export default function App({ dbName }: AppProps) {
   const [geoError, setGeoError] = useState<string | null>(null);
   const [pendingDraft, setPendingDraft] = useState<SpotInput | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const [theme, setTheme] = useState<Theme>(initialTheme);
   const importRef = useRef<HTMLInputElement>(null);
   const toastTimer = useRef<number | undefined>(undefined);
   const quickRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    const root = document.documentElement;
-    root.classList.toggle('dark', theme === 'dark');
-    root.classList.toggle('light', theme === 'light');
-    try {
-      localStorage.setItem('spothunter-theme', theme);
-    } catch {
-      // storage unavailable
-    }
-  }, [theme]);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -322,14 +294,6 @@ export default function App({ dbName }: AppProps) {
           <span aria-hidden="true">◉</span> SpotHunter
         </Link>
         <div className="row">
-          <button
-            type="button"
-            className="theme-toggle"
-            aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-          >
-            {theme === 'dark' ? '☀' : '🌙'}
-          </button>
           <nav className="viewswitch" aria-label="View">
           <button
             type="button"
