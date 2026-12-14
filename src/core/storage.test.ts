@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach } from 'bun:test';
 import { createSpotStore, openSpotDb, type SpotStore } from './storage';
 import type { Spot } from './types';
 

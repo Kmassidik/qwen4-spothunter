@@ -1,0 +1,4 @@
+# Bun-native test runner config.
+# `bun test` runs this; preload sets up the DOM environment for React tests.
+[test]
+preload = ['./src/test/bun-setup.ts']

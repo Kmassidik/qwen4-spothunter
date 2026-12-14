@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'bun:test';
 import { buildExport, serializeExport, parseExport } from './export';
 import type { Spot } from './types';
 

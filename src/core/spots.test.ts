@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'bun:test';
 import type { Spot } from './types';
 import { filterByStatus, sortSpots, hasPin, applyStatus } from './spots';
 

@@ -18,9 +18,14 @@ interface UserLocation {
   lng: number;
 }
 
-export default function App() {
+interface AppProps {
+  /** IndexedDB name override (tests inject a fresh name per run). */
+  dbName?: string;
+}
+
+export default function App({ dbName }: AppProps) {
   const [store, setStore] = useState<SpotStore | null>(null);
-  const dbName = import.meta.env?.VITE_DB_NAME ?? 'spothunter';
+  const resolvedDbName = dbName ?? import.meta.env?.VITE_DB_NAME ?? 'spothunter';
   // Parsed per mount (not in an effect, to avoid effect-body setState):
   // the share-target URL pre-fills the add form and is cleaned from the URL
   // so a refresh does not re-open the form.
@@ -57,7 +62,7 @@ export default function App() {
     let cancelled = false;
     (async () => {
       try {
-        const s = await openStore(dbName);
+        const s = await openStore(resolvedDbName);
         if (cancelled) return;
         setStore(s);
         setSpots(await s.getAll());
@@ -74,7 +79,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [dbName]);
+  }, [resolvedDbName]);
 
   const refresh = useCallback(async () => {
     if (!store) return;

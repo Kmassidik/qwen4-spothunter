@@ -1,5 +1,4 @@
-// @vitest-environment jsdom
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach } from 'bun:test';
 import { render, screen, fireEvent, waitFor, within, cleanup } from '@testing-library/react';
 import 'fake-indexeddb/auto';
 import App from '../App';
@@ -18,12 +17,12 @@ beforeEach(() => {
  * Integration: the App component wired to a real (fake-indexeddb) store.
  * Covers the add → list → tag flow (Slice 1 + 3) without the map (WebGL).
  * Each test gets a fresh IndexedDB name so no cross-test state or blocked
- * deletes can occur.
+ * deletes can occur. The DB name is injected directly (not via import.meta.env)
+ * so the suite runs under both `bun test` and vitest.
  */
 function renderApp() {
   dbCounter += 1;
-  (globalThis as Record<string, unknown>).process = { env: { VITE_DB_NAME: `spothunter-test-${dbCounter}` } };
-  return render(<App />);
+  return render(<App dbName={`spothunter-test-${dbCounter}`} />);
 }
 
 describe('App component flow', () => {
@@ -98,8 +97,7 @@ describe('App component flow', () => {
     // Set the query string BEFORE mounting: App reads share params on mount.
     window.history.replaceState({}, '', '/?url=https%3A%2F%2Fwww.tiktok.com%2F%40food%2Fvideo%2F1&title=Viral%20ramen');
     dbCounter += 1;
-    (globalThis as Record<string, unknown>).process = { env: { VITE_DB_NAME: `spothunter-test-${dbCounter}` } };
-    render(<App />);
+    render(<App dbName={`spothunter-test-${dbCounter}`} />);
     await waitFor(() => {
       const urlInput = screen.getByTestId('spot-url') as HTMLInputElement;
       expect(urlInput.value).toBe('https://www.tiktok.com/@food/video/1');
