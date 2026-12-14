@@ -1,7 +1,25 @@
 import { describe, it, expect, beforeEach } from 'bun:test';
 import { render, screen, fireEvent, waitFor, within, cleanup } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { MotionConfig } from 'motion/react';
 import 'fake-indexeddb/auto';
 import App from '../App';
+
+/**
+ * MotionConfig skipAnimations: happy-dom's WAAPI cancel() rejects its
+ * Animation promise, which makes AnimatePresence exit animations never
+ * complete — removed items linger in the DOM and unhandled AbortErrors
+ * leak between tests. Skipping animations makes state changes instant,
+ * which is what these integration tests actually assert. The browser
+ * keeps real springs; this only affects the test harness.
+ */
+function AppWithMotion({ dbName }: { dbName: string }) {
+  return (
+    <MotionConfig skipAnimations>
+      <App dbName={dbName} />
+    </MotionConfig>
+  );
+}
 
 let dbCounter = 0;
 
@@ -22,7 +40,11 @@ beforeEach(() => {
  */
 function renderApp() {
   dbCounter += 1;
-  return render(<App dbName={`spothunter-test-${dbCounter}`} />);
+  return render(
+    <MemoryRouter initialEntries={['/app']}>
+      <AppWithMotion dbName={`spothunter-test-${dbCounter}`} />
+    </MemoryRouter>
+  );
 }
 
 describe('App component flow', () => {
@@ -97,7 +119,11 @@ describe('App component flow', () => {
     // Set the query string BEFORE mounting: App reads share params on mount.
     window.history.replaceState({}, '', '/?url=https%3A%2F%2Fwww.tiktok.com%2F%40food%2Fvideo%2F1&title=Viral%20ramen');
     dbCounter += 1;
-    render(<App dbName={`spothunter-test-${dbCounter}`} />);
+    render(
+      <MemoryRouter initialEntries={['/app']}>
+        <AppWithMotion dbName={`spothunter-test-${dbCounter}`} />
+      </MemoryRouter>
+    );
     // Quick capture saves immediately: the spot appears in the list, no form.
     await waitFor(() => {
       expect(screen.getByText('Viral ramen')).toBeTruthy();

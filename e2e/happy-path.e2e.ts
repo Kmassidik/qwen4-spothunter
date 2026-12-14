@@ -9,7 +9,7 @@ import { test, expect } from '@playwright/test';
  * so this suite passes fully offline.
  */
 test('add a spot, tag it tried, and it persists across reload', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/app');
 
   // Empty state on first load.
   await expect(page.getByTestId('empty-hint')).toBeVisible();
@@ -42,7 +42,7 @@ test('add a spot, tag it tried, and it persists across reload', async ({ page })
 });
 
 test('paste-link quick-captures a spot on Enter (one tap)', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/app');
   await expect(page.getByTestId('empty-hint')).toBeVisible();
 
   // Paste a link with surrounding text into the quick-capture box, hit Enter.
@@ -59,7 +59,7 @@ test('paste-link quick-captures a spot on Enter (one tap)', async ({ page }) => 
 });
 
 test('export downloads a JSON file with the spots', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/app');
   await expect(page.getByTestId('empty-hint')).toBeVisible();
 
   await page.getByRole('button', { name: '+ Add spot' }).click();

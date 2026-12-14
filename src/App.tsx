@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useSeo } from './lib/seo';
 import type { Spot, SpotInput } from './core/types';
 import { openStore, type SpotStore } from './core/storage';
 import { filterByStatus, hasPin, nearbySpots, sortSpots, type SortMode, type StatusFilter } from './core/spots';
@@ -306,10 +308,19 @@ export default function App({ dbName }: AppProps) {
     window.open(mapsDirectionsUrl(spot.lat!, spot.lng!), '_blank', 'noopener');
   }, []);
 
+  useSeo({
+    title: 'SpotHunter — your viral food spots, one tap away',
+    description:
+      'Your personal map of viral food spots. One-tap capture from TikTok, Reels, and YouTube links. Local-first: no account, no telemetry.',
+    path: '/app'
+  });
+
   return (
     <div className="app">
       <header className="topbar">
-        <h1>SpotHunter</h1>
+        <Link to="/" className="topbar-logo" aria-label="SpotHunter home">
+          <span aria-hidden="true">◉</span> SpotHunter
+        </Link>
         <div className="row">
           <button
             type="button"
@@ -558,6 +569,9 @@ export default function App({ dbName }: AppProps) {
 
       <footer className="footer">
         Local-first: your spots live in this browser only. Map tiles need network.
+        <span className="footer-links">
+          {' '}<Link to="/">Home</Link> · <Link to="/about">About</Link>
+        </span>
       </footer>
     </div>
   );

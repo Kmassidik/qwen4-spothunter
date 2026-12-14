@@ -7,9 +7,53 @@
     <meta name="theme-color" content="#1f2937" />
     <meta
       name="description"
-      content="SpotHunter — viral food spots on a personal map. Local-first, no account, no telemetry."
+      content="SpotHunter — viral food spots on a personal map. Save from TikTok, Reels and YouTube with one tap. Local-first, no account, no telemetry."
     />
-    <title>SpotHunter</title>
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://spothunter.app/" />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="SpotHunter" />
+    <meta property="og:title" content="SpotHunter — viral food spots on a personal map" />
+    <meta
+      property="og:description"
+      content="Save viral food spots from TikTok, Reels and YouTube with one tap. Pin them on a real map. Local-first: no account, no telemetry."
+    />
+    <meta property="og:url" content="https://spothunter.app/" />
+
+    <!-- Twitter card -->
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="SpotHunter — viral food spots on a personal map" />
+    <meta
+      name="twitter:description"
+      content="Save viral food spots from TikTok, Reels and YouTube with one tap. Local-first: no account, no telemetry."
+    />
+
+    <!-- Structured data -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "SpotHunter",
+        "url": "https://spothunter.app/",
+        "applicationCategory": "FoodApplication",
+        "operatingSystem": "Any (web browser)",
+        "description": "Save viral food spots from TikTok, Reels and YouTube with one tap. Pin them on a real map, track tried vs wishlist. Local-first: no account, no telemetry.",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "featureList": [
+          "One-tap capture from share links",
+          "OpenStreetMap pinning and directions",
+          "Wishlist vs tried tracking",
+          "Nearby spot nudges",
+          "Local-first IndexedDB storage",
+          "JSON export and import",
+          "PWA installable with share-sheet capture"
+        ]
+      }
+    </script>
+
+    <title>SpotHunter — viral food spots on a personal map</title>
   </head>
   <body>
     <div id="root"></div>

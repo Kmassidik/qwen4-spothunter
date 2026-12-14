@@ -16,8 +16,10 @@
   "dependencies": {
     "idb": "^8.0.0",
     "maplibre-gl": "^5.0.0",
+    "motion": "^15.0.2",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "react-router-dom": "^7.18.7"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
