@@ -2,14 +2,11 @@ import 'fake-indexeddb/auto';
 import { describe, it, expect, beforeEach } from 'bun:test';
 import { createSpotStore, openSpotDb, type SpotStore } from '../core/storage';
 import { filterByStatus, sortSpots, applyStatus } from '../core/spots';
-import { parseSpotsDocument } from '../core/validation';
-import { serializeExport } from '../core/export';
 import { extractUrl } from '../core/share';
 
 /**
  * Integration: the full v0 flow through the real storage layer —
- * add spot → appears in filtered list → tag tried → survives reload →
- * export → import round-trip.
+ * add spot → appears in filtered list → tag tried → survives reload.
  */
 describe('SpotHunter integration flow', () => {
   let store: SpotStore;
@@ -20,7 +17,7 @@ describe('SpotHunter integration flow', () => {
     store = createSpotStore(db);
   });
 
-  it('runs add → list → tag → reload → export/import end to end', async () => {
+  it('runs add → list → tag → reload end to end', async () => {
     // 1. Add a spot (as the form would, via the paste-link bridge pre-fill).
     const pasted = 'saw this https://www.tiktok.com/@ramenking/video/7422 all good';
     const url = extractUrl(pasted);
@@ -56,23 +53,14 @@ describe('SpotHunter integration flow', () => {
     expect(filterByStatus(all, 'wishlist')).toHaveLength(0);
     expect(filterByStatus(all, 'tried')).toHaveLength(1);
 
-    // 5. Export → import round-trip preserves everything.
-    const json = serializeExport(all, now);
-    const doc = parseSpotsDocument(JSON.parse(json));
-    expect(doc).not.toBeNull();
-    expect(doc![0]).toMatchObject({
+    // 5. The stored record matches what was saved.
+    expect(all[0]).toMatchObject({
       id: saved.id,
       name: 'Ramen King',
       status: 'tried',
       triedOn: '2026-12-14',
       sourceUrl: url
     });
-
-    // 6. Import replaces the collection.
-    await store.replaceAll(doc!);
-    const afterImport = await store.getAll();
-    expect(afterImport).toHaveLength(1);
-    expect(afterImport[0].name).toBe('Ramen King');
   });
 
   it('applies the status machine through the store (tried → wishlist clears date)', async () => {

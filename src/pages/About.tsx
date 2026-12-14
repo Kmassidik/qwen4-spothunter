@@ -17,8 +17,8 @@ const PRINCIPLES = [
     body: 'SpotHunter does not parse your spots, train on them, or "smart" anything about them. Extraction happens on the source you chose (the share link), not on your private collection.'
   },
   {
-    title: 'Your data leaves when you say so',
-    body: 'Export is a plain JSON file. Import it on another browser or device. No proprietary format, no lock-in, no "contact support to delete your account" — there is no account.'
+    title: 'Your data never leaves your device',
+    body: 'No server stores your spots, no account to leak, no lock-in, no "contact support to delete your account" — there is no account. Everything lives in your browser and nowhere else.'
   }
 ];
 

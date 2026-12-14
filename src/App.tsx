@@ -5,8 +5,6 @@ import type { Spot, SpotInput } from './core/types';
 import { openStore, type SpotStore } from './core/storage';
 import { filterByStatus, hasPin, nearbySpots, sortSpots, type SortMode, type StatusFilter } from './core/spots';
 import { distanceKm, formatDistance, mapsDirectionsUrl } from './core/geo';
-import { parseSpotsDocument } from './core/validation';
-import { serializeExport } from './core/export';
 import { extractUrl, parseShareTarget, quickDraftFrom } from './core/share';
 import SpotForm from './components/SpotForm';
 import SpotList from './components/SpotList';
@@ -46,7 +44,6 @@ export default function App({ dbName }: AppProps) {
   const [geoError, setGeoError] = useState<string | null>(null);
   const [pendingDraft, setPendingDraft] = useState<SpotInput | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const importRef = useRef<HTMLInputElement>(null);
   const toastTimer = useRef<number | undefined>(undefined);
   const quickRef = useRef<HTMLInputElement>(null);
 
@@ -195,34 +192,6 @@ export default function App({ dbName }: AppProps) {
     );
   }, [showToast]);
 
-  const handleExport = useCallback(() => {
-    const json = serializeExport(spots);
-    const blob = new Blob([json], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `spothunter-export-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  }, [spots]);
-
-  const handleImportFile = useCallback(
-    async (file: File) => {
-      if (!store) return;
-      try {
-        const text = await file.text();
-        const doc = parseSpotsDocument(JSON.parse(text));
-        if (!doc) throw new Error('Malformed spot records in file.');
-        await store.replaceAll(doc);
-        await refresh();
-        showToast(`Imported ${doc.length} spot${doc.length === 1 ? '' : 's'}.`);
-      } catch (err) {
-        showToast(err instanceof Error ? err.message : 'Import failed.');
-      }
-    },
-    [store, refresh, showToast]
-  );
-
   const handlePasteLink = useCallback((text: string) => {
     const url = extractUrl(text);
     if (!url) {
@@ -347,24 +316,6 @@ export default function App({ dbName }: AppProps) {
               <button type="button" onClick={handleGeolocate} id="near-me-btn">
                 Near me
               </button>
-              <button type="button" onClick={handleExport} id="export-btn">
-                Export JSON
-              </button>
-              <button type="button" onClick={() => importRef.current?.click()} id="import-btn">
-                Import JSON
-              </button>
-              <input
-                ref={importRef}
-                type="file"
-                accept="application/json,.json"
-                hidden
-                data-testid="import-input"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) void handleImportFile(f);
-                  e.target.value = '';
-                }}
-              />
             </div>
 
             <div className="filters">

@@ -58,17 +58,10 @@ test('paste-link quick-captures a spot on Enter (one tap)', async ({ page }) => 
   await expect(page.locator('.spot-name', { hasText: 'tiktok spot' })).toBeVisible();
 });
 
-test('export downloads a JSON file with the spots', async ({ page }) => {
+test('the map workspace renders with the spot rail', async ({ page }) => {
   await page.goto('/app');
   await expect(page.getByTestId('empty-hint')).toBeVisible();
-
-  await page.getByRole('button', { name: '+ Add spot' }).click();
-  await page.getByTestId('spot-name').fill('Export test spot');
-  await page.getByTestId('spot-save').click();
-  await expect(page.getByText('Export test spot')).toBeVisible();
-
-  const downloadPromise = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Export JSON' }).click();
-  const download = await downloadPromise;
-  expect(download.suggestedFilename()).toMatch(/spothunter.*\.json/);
+  await expect(page.locator('.workspace')).toBeVisible();
+  await expect(page.locator('.rail')).toBeVisible();
+  await expect(page.locator('.map-hero')).toBeVisible();
 });

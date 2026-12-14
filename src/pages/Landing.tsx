@@ -27,12 +27,12 @@ const FEATURES = [
   {
     icon: '🔒',
     title: 'Local-first, truly',
-    body: 'Everything lives in your browser (IndexedDB). No account, no telemetry, no cloud, no AI reading your data. Export to JSON anytime and own it forever.'
+    body: 'Everything lives in your browser (IndexedDB). No account, no telemetry, no cloud, no AI reading your data. Your spots are yours — no lock-in, no server to ask permission from.'
   },
   {
     icon: '📤',
-    title: 'Share & export',
-    body: 'Export your whole library as JSON, import it on another device, or install SpotHunter as an app (PWA) so the share sheet works from any video app.'
+    title: 'Share from any app',
+    body: 'Install SpotHunter as an app (PWA) and the share sheet works from any video app — TikTok, Reels, YouTube. One tap, the spot is saved.'
   }
 ];
 
@@ -138,15 +138,13 @@ export default function Landing() {
           <p>
             SpotHunter stores everything in your browser. There is no server that knows
             your spots, no account to leak, no analytics watching what you eat, and no AI
-            parsing your library. Export your data as JSON whenever you want — it is a
-            plain file you own.
+            parsing your library. Your data never leaves your device unless you say so.
           </p>
           <ul className="privacy-list">
             <li>✓ IndexedDB local storage</li>
             <li>✓ No account, ever</li>
             <li>✓ No telemetry or analytics</li>
             <li>✓ No AI, no cloud sync</li>
-            <li>✓ JSON export / import</li>
           </ul>
         </motion.div>
       </section>

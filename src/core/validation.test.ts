@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'bun:test';
-import { validateSpot, parseSpotsDocument, validateSpotDraft } from './validation';
+import { validateSpot, validateSpotDraft } from './validation';
 import type { Spot } from './types';
 
 function baseSpot(over: Partial<Spot> = {}): Spot {
@@ -60,23 +60,6 @@ describe('validateSpot', () => {
   });
 });
 
-describe('parseSpotsDocument', () => {
-  it('parses a valid document', () => {
-    const doc = { app: 'spothunter', version: 1, spots: [baseSpot(), baseSpot({ id: 'id-2' })] };
-    const spots = parseSpotsDocument(doc);
-    expect(spots).toHaveLength(2);
-  });
-
-  it('rejects a document without a spots array', () => {
-    expect(parseSpotsDocument({ app: 'spothunter' })).toBeNull();
-    expect(parseSpotsDocument(null)).toBeNull();
-  });
-
-  it('rejects the whole document when one record is malformed', () => {
-    const doc = { app: 'spothunter', spots: [baseSpot(), { name: '' }] };
-    expect(parseSpotsDocument(doc)).toBeNull();
-  });
-});
 
 describe('validateSpotDraft', () => {
   it('requires a name', () => {

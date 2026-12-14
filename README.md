@@ -1,9 +1,9 @@
 # SpotHunter
 
 Viral food spots on a personal map. Drop pins for restaurants and food stalls
-you see in videos, tag them wishlist/tried, browse them on a list or map, and
-export/import everything as JSON. Local-first: no account, no telemetry, no
-cloud — your data lives in your browser (IndexedDB).
+you see in videos, tag them wishlist/tried or favorite, find food near you,
+and share a place with its video link. Local-first: no account, no telemetry,
+no cloud — your data lives in your browser (IndexedDB).
 
 ## Status
 
@@ -59,6 +59,7 @@ Or for development: `bun run dev`.
 
 - Share-target is registered in the PWA manifest: sharing a link to the app
   from a phone pre-fills the add form.
-- Map tiles require network at runtime; core app (list, pins, tags, export)
-  works offline after first load.
-- All user data stays in IndexedDB on this device. Use Export JSON to move it.
+- Map tiles require network at runtime; core app (list, pins, tags) works
+  offline after first load.
+- All user data stays in IndexedDB on this device. Nothing leaves it unless
+  you share a spot's link yourself.

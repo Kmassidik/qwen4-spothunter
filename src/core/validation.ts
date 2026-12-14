@@ -64,20 +64,6 @@ export function validateSpot(raw: unknown): Spot | null {
   };
 }
 
-/** Validate a whole export/import document. Returns spots or null. */
-export function parseSpotsDocument(raw: unknown): Spot[] | null {
-  if (typeof raw !== 'object' || raw === null) return null;
-  const r = raw as Record<string, unknown>;
-  if (!Array.isArray(r.spots)) return null;
-  const spots: Spot[] = [];
-  for (const entry of r.spots) {
-    const spot = validateSpot(entry);
-    if (!spot) return null; // one bad record rejects the whole document (user-visible error)
-    spots.push(spot);
-  }
-  return spots;
-}
-
 /**
  * Validate a draft from the add/edit form OR one-tap quick capture.
  * Quick-captured spots may have no pin/address yet — they stay valid with
