@@ -23,6 +23,8 @@ interface Props {
   onDiscoverPin?: (key: string) => void;
   /** Map click outside add mode: select the spot under the cursor (if any). */
   onMapSelect?: (lat: number, lng: number) => void;
+  /** The user's own position, shown as a blue dot on the map. */
+  userPosition?: { lat: number; lng: number } | null;
 }
 
 const OSM_TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
@@ -43,7 +45,7 @@ function hasWebGL(): boolean {
  * In `addMode`, clicking the map drops/moves a pin.
  */
 const SpotMap = forwardRef<SpotMapHandle, Props>(function SpotMap(
-  { spots, selectedId, onSelect, addMode, onMapPick, focus, discoverPins = [], onDiscoverPin, onMapSelect },
+  { spots, selectedId, onSelect, addMode, onMapPick, focus, discoverPins = [], onDiscoverPin, onMapSelect, userPosition },
   ref
 ) {
   const [webglOk] = useState(hasWebGL);
@@ -51,6 +53,7 @@ const SpotMap = forwardRef<SpotMapHandle, Props>(function SpotMap(
   const mapRef = useRef<MLMap | null>(null);
   const markersRef = useRef<Map<string, maplibregl.Marker>>(new Map());
   const discoverMarkersRef = useRef<Map<string, maplibregl.Marker>>(new Map());
+  const userMarkerRef = useRef<maplibregl.Marker | null>(null);
   const popupRef = useRef<Popup | null>(null);
   const onSelectRef = useRef(onSelect);
   const onMapPickRef = useRef(onMapPick);
@@ -234,6 +237,30 @@ const SpotMap = forwardRef<SpotMapHandle, Props>(function SpotMap(
     if (!map || !focus || !hasPin(focus)) return;
     map.easeTo({ center: [focus.lng!, focus.lat!], zoom: Math.max(map.getZoom(), 10) });
   }, [focus]);
+
+  // The user's own position: a pulsing blue dot, created once and moved after.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (!userPosition) {
+      userMarkerRef.current?.remove();
+      userMarkerRef.current = null;
+      return;
+    }
+    const el = document.createElement('div');
+    el.className = 'user-dot';
+    el.setAttribute('aria-label', 'Your position');
+    el.title = 'You are here';
+    const marker = userMarkerRef.current;
+    if (!marker) {
+      const created = new maplibregl.Marker({ element: el })
+        .setLngLat([userPosition.lng, userPosition.lat])
+        .addTo(map);
+      userMarkerRef.current = created;
+      return;
+    }
+    marker.setLngLat([userPosition.lng, userPosition.lat]);
+  }, [userPosition]);
 
   // Cursor hint in add mode.
   useEffect(() => {

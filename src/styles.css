@@ -826,6 +826,32 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
   box-shadow: 0 0 0 4px rgba(20, 107, 80, 0.25);
 }
 
+/* The user's own position: gmaps-style pulsing blue dot. */
+.user-dot {
+  position: relative;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #2f7fe8;
+  border: 3px solid #ffffff;
+  box-shadow: 0 2px 8px rgba(20, 40, 80, 0.4);
+  cursor: default;
+}
+.user-dot::after {
+  content: '';
+  position: absolute;
+  inset: -10px;
+  border-radius: 50%;
+  background: rgba(47, 127, 232, 0.28);
+  animation: user-dot-pulse 2.2s ease-out infinite;
+  pointer-events: none;
+}
+@keyframes user-dot-pulse {
+  0% { transform: scale(0.5); opacity: 1; }
+  70% { transform: scale(1.6); opacity: 0; }
+  100% { transform: scale(1.6); opacity: 0; }
+}
+
 /* Selected saved-spot marker: lime highlight ring (gmaps-style). */
 .map-marker.selected {
   box-shadow: 0 0 0 4px var(--lime), 0 4px 12px rgba(26, 48, 32, 0.28);

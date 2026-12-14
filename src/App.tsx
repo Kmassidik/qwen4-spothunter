@@ -584,12 +584,13 @@ export default function App({ dbName }: AppProps) {
           </button>
           <button
             type="button"
-            className="btn icon"
+            className="btn locate-btn"
             aria-label="Use my location"
+            title="Show my position and find food around me"
             data-testid="locate-btn"
             onClick={handleGeolocate}
           >
-            ◎
+            ◎ My location
           </button>
           <div className="manual-loc">
             <button
@@ -842,6 +843,7 @@ export default function App({ dbName }: AppProps) {
               discoverPins={discoverPins}
               onDiscoverPin={handleDiscoverPin}
               onMapSelect={handleMapSelect}
+              userPosition={userLocation}
             />
 
             <div className="maptop">
