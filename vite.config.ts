@@ -21,7 +21,7 @@ export default defineConfig({
           { src: 'pwa-512.png', sizes: '512x512', type: 'image/png' }
         ],
         share_target: {
-          action: '/',
+          action: '/app',
           method: 'GET',
           params: {
             title: 'name',
