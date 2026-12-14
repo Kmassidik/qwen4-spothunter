@@ -21,6 +21,7 @@ export interface SpotStore {
   upsert(input: SpotInput): Promise<Spot>;
   delete(id: string): Promise<void>;
   setStatus(id: string, status: Spot['status'], now?: Date): Promise<Spot | undefined>;
+  setFavorite(id: string, favorite: boolean): Promise<Spot | undefined>;
   replaceAll(spots: Spot[]): Promise<void>;
 }
 
@@ -59,6 +60,13 @@ export function createSpotStore(db: IDBPDatabase<SpotHunterDB>): SpotStore {
       const existing = await db.get(STORE, id);
       if (!existing) return undefined;
       const next = applyStatus(existing, status, now);
+      await db.put(STORE, next);
+      return next;
+    },
+    async setFavorite(id, favorite) {
+      const existing = await db.get(STORE, id);
+      if (!existing) return undefined;
+      const next: Spot = { ...existing, favorite, updatedAt: new Date().toISOString() };
       await db.put(STORE, next);
       return next;
     },

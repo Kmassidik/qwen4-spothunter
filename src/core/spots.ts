@@ -1,7 +1,7 @@
 import type { Spot, SpotStatus } from './types';
 import { distanceKm } from './geo';
 
-export type StatusFilter = 'all' | SpotStatus;
+export type StatusFilter = 'all' | SpotStatus | 'favorite';
 export type SortMode = 'newest' | 'oldest' | 'distance';
 
 /** Spots with a confirmed pin (lat/lng within valid range). */
@@ -39,9 +39,10 @@ export function nearbySpots(
   });
 }
 
-/** Filter by status ('all' passes everything). */
+/** Filter by status or favorites ('all' passes everything). */
 export function filterByStatus(spots: Spot[], status: StatusFilter): Spot[] {
   if (status === 'all') return spots;
+  if (status === 'favorite') return spots.filter((s) => s.favorite === true);
   return spots.filter((s) => s.status === status);
 }
 

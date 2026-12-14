@@ -61,6 +61,18 @@ describe('SpotStore (IndexedDB)', () => {
     expect(await store.setStatus('nope', 'tried')).toBeUndefined();
   });
 
+  it('setFavorite toggles the favorite flag', async () => {
+    const created = await store.upsert({ name: 'Place' });
+    const fav = await store.setFavorite(created.id, true);
+    expect(fav?.favorite).toBe(true);
+    const unfav = await store.setFavorite(created.id, false);
+    expect(unfav?.favorite).toBe(false);
+  });
+
+  it('setFavorite on unknown id returns undefined', async () => {
+    expect(await store.setFavorite('nope', true)).toBeUndefined();
+  });
+
   it('replaceAll swaps the whole collection', async () => {
     await store.upsert({ name: 'One' });
     await store.upsert({ name: 'Two' });

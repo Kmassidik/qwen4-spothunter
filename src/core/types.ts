@@ -16,6 +16,7 @@ export interface Spot {
   dish?: string;
   status: SpotStatus;
   triedOn?: string; // ISO date (YYYY-MM-DD), set when status flips to 'tried'
+  favorite?: boolean; // bookmarked by the user
   createdAt: string; // ISO timestamp
   updatedAt: string; // ISO timestamp
 }
@@ -32,6 +33,7 @@ export interface SpotInput {
   dish?: string;
   status?: SpotStatus;
   triedOn?: string;
+  favorite?: boolean;
   createdAt?: string;
   updatedAt?: string;
 }

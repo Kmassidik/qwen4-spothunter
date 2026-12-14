@@ -89,6 +89,7 @@ export function validateSpotDraft(draft: SpotInput): { ok: true; spot: Spot } | 
       dish: optionalString(draft.dish),
       status: draft.status === 'tried' ? 'tried' : 'wishlist',
       triedOn: draft.status === 'tried' ? optionalIsoDate(draft.triedOn) : undefined,
+      favorite: draft.favorite === true,
       createdAt: optionalIsoDateTime(draft.createdAt) ?? new Date().toISOString(),
       updatedAt: optionalIsoDateTime(draft.updatedAt) ?? new Date().toISOString()
     }

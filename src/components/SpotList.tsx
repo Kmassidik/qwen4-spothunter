@@ -10,6 +10,8 @@ interface Props {
   onEdit: (spot: Spot) => void;
   onDelete: (id: string) => void;
   onToggleStatus: (id: string) => void;
+  onToggleFavorite: (id: string) => void;
+  onShare: (spot: Spot) => void;
   distanceFor: (spot: Spot) => string | null;
   /** Spot ids within ~2km of the user (highlighted as "nearby"). */
   nearbyIds?: Set<string>;
@@ -28,6 +30,8 @@ export default function SpotList({
   onEdit,
   onDelete,
   onToggleStatus,
+  onToggleFavorite,
+  onShare,
   distanceFor,
   nearbyIds,
   onOpenMaps,
@@ -69,6 +73,9 @@ export default function SpotList({
                 <button type="button" className="spot-main" onClick={() => onSelect(spot.id === selectedId ? null : spot.id)}>
                   <span className="spot-name" data-testid={`spot-name-${spot.id}`}>{spot.name}</span>
                   <span className={`badge ${spot.status}`}>{spot.status === 'tried' ? 'tried' : 'wishlist'}</span>
+                  {spot.favorite && (
+                    <span className="badge favorite" data-testid={`fav-${spot.id}`}>★ favorite</span>
+                  )}
                   {nearbyIds?.has(spot.id) && (
                     <motion.span
                       className="badge nearby-badge"
@@ -89,6 +96,24 @@ export default function SpotList({
                   )}
                 </button>
                 <div className="spot-actions">
+                  <button
+                    type="button"
+                    className={spot.favorite ? 'fav active' : 'fav'}
+                    onClick={() => onToggleFavorite(spot.id)}
+                    data-testid={`fav-toggle-${spot.id}`}
+                    aria-pressed={spot.favorite ?? false}
+                    title={spot.favorite ? 'Remove from favorites' : 'Add to favorites'}
+                  >
+                    {spot.favorite ? '★ Favorited' : '☆ Favorite'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onShare(spot)}
+                    data-testid={`share-${spot.id}`}
+                    title="Share this place with its video link"
+                  >
+                    Share
+                  </button>
                   {hasPin(spot) && onOpenMaps && (
                     <button type="button" onClick={() => onOpenMaps(spot)} data-testid={`maps-${spot.id}`}>
                       Maps

@@ -60,6 +60,11 @@ describe('filterByStatus', () => {
   it('filters tried', () => {
     expect(filterByStatus(spots, 'tried').map((s) => s.id)).toEqual(['2', '3']);
   });
+
+  it('filters favorites', () => {
+    const withFav = [spot({ id: '1', favorite: true }), spot({ id: '2' }), spot({ id: '3', favorite: true })];
+    expect(filterByStatus(withFav, 'favorite').map((s) => s.id)).toEqual(['1', '3']);
+  });
 });
 
 describe('sortSpots', () => {

@@ -413,6 +413,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
 .badge.wishlist { background: var(--warn-soft); color: var(--accent-2); }
 .badge.tried { background: var(--tried-soft); color: var(--accent); }
 .badge.nearby-badge { background: var(--accent); color: var(--accent-on); animation: pop-in 200ms var(--spring) backwards; }
+.badge.favorite { background: var(--warn-soft); color: var(--accent-2); }
 
 .spot-item.nearby {
   border-color: var(--accent);
@@ -421,6 +422,31 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
 
 .spot-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .spot-actions button { font-size: 0.85rem; padding: 4px 10px; }
+.spot-actions button.fav.active { background: var(--warn-soft); border-color: var(--accent-2); color: var(--accent-2); }
+
+.nearby-panel {
+  border: 2px solid var(--hard-edge);
+  border-radius: var(--radius-xl);
+  padding: var(--space-3);
+  margin-bottom: var(--space-3);
+  background: var(--surface);
+}
+
+.nearby-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-2); }
+.nearby-close { border: none; background: none; font-size: 1.1rem; line-height: 1; padding: 2px 6px; cursor: pointer; }
+
+.nearby-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 320px; overflow-y: auto; }
+.nearby-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 6px 8px;
+}
+.nearby-info { flex: 1; min-width: 0; }
+.nearby-name { font-weight: 700; }
+.nearby-save { flex-shrink: 0; font-size: 0.82rem; padding: 4px 10px; }
 
 .muted { color: var(--muted); }
 .small { font-size: 0.82rem; }

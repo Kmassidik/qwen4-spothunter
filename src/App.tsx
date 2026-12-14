@@ -6,6 +6,7 @@ import { openStore, type SpotStore } from './core/storage';
 import { filterByStatus, hasPin, nearbySpots, sortSpots, type SortMode, type StatusFilter } from './core/spots';
 import { distanceKm, formatDistance, mapsDirectionsUrl } from './core/geo';
 import { extractUrl, parseShareTarget, quickDraftFrom } from './core/share';
+import { findNearbyFood, type NearbyPlace } from './core/nearby';
 import SpotForm from './components/SpotForm';
 import SpotList from './components/SpotList';
 import SpotMap from './components/SpotMap';
@@ -44,6 +45,9 @@ export default function App({ dbName }: AppProps) {
   const [geoError, setGeoError] = useState<string | null>(null);
   const [pendingDraft, setPendingDraft] = useState<SpotInput | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [nearbyResults, setNearbyResults] = useState<NearbyPlace[] | null>(null);
+  const [nearbyLoading, setNearbyLoading] = useState(false);
+  const [nearbyError, setNearbyError] = useState<string | null>(null);
   const toastTimer = useRef<number | undefined>(undefined);
   const quickRef = useRef<HTMLInputElement>(null);
 
@@ -178,19 +182,94 @@ export default function App({ dbName }: AppProps) {
 
   const handleGeolocate = useCallback(() => {
     setGeoError(null);
+    setNearbyError(null);
     if (!('geolocation' in navigator)) {
       setGeoError('Geolocation is not supported by this browser.');
       return;
     }
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setUserLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+      async (pos) => {
+        const origin = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        setUserLocation(origin);
         setSortMode('distance');
-        showToast('Sorted by distance from you.');
+        setNearbyLoading(true);
+        setNearbyResults(null);
+        try {
+          const places = await findNearbyFood(origin.lat, origin.lng);
+          setNearbyResults(places);
+          showToast(
+            places.length > 0
+              ? `${places.length} food place${places.length === 1 ? '' : 's'} near you.`
+              : 'No food places found within 1.5 km.'
+          );
+        } catch (err) {
+          setNearbyError(err instanceof Error ? err.message : 'Nearby search failed.');
+        } finally {
+          setNearbyLoading(false);
+        }
       },
       (err) => setGeoError(err.message || 'Could not get your location.')
     );
   }, [showToast]);
+
+  // Save a nearby-search result as a real spot (deduped by OSM id in the name).
+  const handleSaveNearby = useCallback(
+    async (place: NearbyPlace) => {
+      if (!store) return;
+      try {
+        await store.upsert({
+          name: place.name,
+          address: place.address ?? '',
+          lat: place.lat,
+          lng: place.lng,
+          note: `via nearby search · ${place.kind}${place.cuisine ? ` · ${place.cuisine}` : ''}`
+        });
+        await refresh();
+        setNearbyResults((prev) => prev?.filter((p) => p.id !== place.id) ?? null);
+        showToast(`Saved “${place.name}”.`);
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Could not save spot.');
+      }
+    },
+    [store, refresh, showToast]
+  );
+
+  const handleToggleFavorite = useCallback(
+    async (id: string) => {
+      if (!store) return;
+      const spot = spots.find((s) => s.id === id);
+      if (!spot) return;
+      await store.setFavorite(id, !spot.favorite);
+      await refresh();
+      showToast(spot.favorite ? `Removed “${spot.name}” from favorites.` : `“${spot.name}” is a favorite.`);
+    },
+    [store, spots, refresh, showToast]
+  );
+
+  // Share a spot with its video link (Web Share API where available).
+  const handleShareSpot = useCallback(
+    async (spot: Spot) => {
+      const text = spot.sourceUrl
+        ? `${spot.name} — check it out: ${spot.sourceUrl}`
+        : `${spot.name}${spot.address ? ` (${spot.address})` : ''} — saved on SpotHunter`;
+      const nav = navigator as Navigator & { share?: (data: ShareData) => Promise<void> };
+      if (nav.share) {
+        try {
+          await nav.share({ title: spot.name, text });
+          return;
+        } catch {
+          // User dismissed or share failed — fall through to copy.
+        }
+      }
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast('Copied — paste it anywhere.');
+      } catch {
+        showToast('Could not share from here.');
+      }
+    },
+    [showToast]
+  );
 
   const handlePasteLink = useCallback((text: string) => {
     const url = extractUrl(text);
@@ -327,6 +406,7 @@ export default function App({ dbName }: AppProps) {
                   data-testid="status-filter"
                 >
                   <option value="all">All</option>
+                  <option value="favorite">Favorites ★</option>
                   <option value="wishlist">Wishlist</option>
                   <option value="tried">Tried</option>
                 </select>
@@ -344,6 +424,46 @@ export default function App({ dbName }: AppProps) {
                 </select>
               </label>
             </div>
+
+            {(nearbyLoading || nearbyError || (nearbyResults !== null && nearbyResults.length > 0)) && (
+              <section className="nearby-panel" aria-label="Food near you" data-testid="nearby-panel">
+                <div className="nearby-head">
+                  <strong>Food near you</strong>
+                  {nearbyResults !== null && nearbyResults.length > 0 && (
+                    <button type="button" className="nearby-close" aria-label="Close nearby results" onClick={() => setNearbyResults(null)}>×</button>
+                  )}
+                </div>
+                {nearbyLoading && <p className="muted">Searching around you…</p>}
+                {nearbyError && <p className="error" data-testid="nearby-error">{nearbyError}</p>}
+                {!nearbyLoading && !nearbyError && nearbyResults?.length === 0 && (
+                  <p className="muted">No food places found within 1.5 km.</p>
+                )}
+                {nearbyResults && nearbyResults.length > 0 && (
+                  <ul className="nearby-list" data-testid="nearby-list">
+                    {nearbyResults.map((place) => (
+                      <li key={place.id} className="nearby-item">
+                        <div className="nearby-info">
+                          <span className="nearby-name">{place.name}</span>
+                          <span className="muted small block">
+                            {place.kind.replace('_', ' ')}
+                            {place.cuisine ? ` · ${place.cuisine}` : ''} · {place.distanceM} m
+                          </span>
+                          {place.address && <span className="muted small block">{place.address}</span>}
+                        </div>
+                        <button
+                          type="button"
+                          className="nearby-save"
+                          data-testid={`nearby-save-${place.id}`}
+                          onClick={() => void handleSaveNearby(place)}
+                        >
+                          + Save
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            )}
 
             {addMode === 'form' && (
               <SpotForm
@@ -365,6 +485,8 @@ export default function App({ dbName }: AppProps) {
               onEdit={(spot) => { setEditing(spot); setPendingDraft(null); setAddMode('form'); }}
               onDelete={handleDelete}
               onToggleStatus={handleToggleStatus}
+              onToggleFavorite={(id) => void handleToggleFavorite(id)}
+              onShare={(spot) => void handleShareSpot(spot)}
               distanceFor={distanceFor}
               nearbyIds={nearby}
               onOpenMaps={handleOpenMaps}
@@ -427,6 +549,7 @@ export default function App({ dbName }: AppProps) {
                 {selected.status === 'tried'
                   ? `Tried${selected.triedOn ? ` on ${selected.triedOn}` : ''}`
                   : 'Wishlist'}
+                {selected.favorite ? ' · ★ favorite' : ''}
               </p>
               {!hasPin(selected) && (
                 <p className="muted small" data-testid="popup-nopin">
@@ -441,6 +564,18 @@ export default function App({ dbName }: AppProps) {
                 )}
                 <button type="button" onClick={() => void handleToggleStatus(selected.id)}>
                   Mark {selected.status === 'tried' ? 'wishlist' : 'tried'}
+                </button>
+                <button
+                  type="button"
+                  className={selected.favorite ? 'fav active' : 'fav'}
+                  onClick={() => void handleToggleFavorite(selected.id)}
+                  data-testid="popup-fav-toggle"
+                  aria-pressed={selected.favorite ?? false}
+                >
+                  {selected.favorite ? '★ Favorited' : '☆ Favorite'}
+                </button>
+                <button type="button" onClick={() => void handleShareSpot(selected)} data-testid="popup-share">
+                  Share
                 </button>
                 <button type="button" onClick={() => setSelectedId(null)}>Close</button>
               </div>
