@@ -15,6 +15,25 @@ export interface NearbyPlace {
   lng: number;
   /** Distance from the search origin, meters. */
   distanceM: number;
+  /** Opening hours string (Osmame default tag), when mapped. */
+  openingHours?: string;
+  /** Phone number, when mapped. */
+  phone?: string;
+  /** Website URL, when mapped. */
+  website?: string;
+  /**
+   * Photo, gmaps-style: the OSM `image` tag (a direct Wikimedia
+   * Commons file URL) when mapped. Only https URLs.
+   */
+  image?: string;
+}
+
+/** Pick the best photo URL from a Nominatim result (https only). */
+function extractImage(el: NominatimResult): string | null {
+  const candidates = [el.extratags?.image, el.extratags?.wikidata_image].filter(
+    (u): u is string => Boolean(u && u.startsWith('https://'))
+  );
+  return candidates[0] ?? null;
 }
 
 // Nominatim's public instance. One instance is enough; the search API is
@@ -67,6 +86,7 @@ export function buildNominatimUrl(
     limit: String(PAGE_SIZE),
     offset: String(offset),
     addressdetails: '1',
+    extratags: '1',
     viewbox,
     bounded: '1'
   });
@@ -85,6 +105,11 @@ interface NominatimResult {
   category?: string;
   address?: Record<string, string>;
   extratags?: Record<string, string>;
+  extra?: {
+    osm?: {
+      tags?: Record<string, string>;
+    };
+  };
 }
 
 /** Parse Nominatim JSON into sorted NearbyPlace candidates. Throws on malformed input. */
@@ -101,15 +126,21 @@ export function parseNearbyPlaces(json: unknown, originLat: number, originLng: n
     const addr = el.address ?? {};
     const street = [addr.road, addr.house_number ? `${addr.house_number}` : ''].filter(Boolean).join(' ').trim();
     const locality = [addr.suburb, addr.city, addr.town, addr.village].filter(Boolean).join(', ');
+    const tags = { ...(el.extratags ?? {}), ...(el.extra?.osm?.tags ?? {}) };
+    const image = extractImage(el);
     places.push({
       id: `osm-${el.osm_type ?? 'node'}-${el.osm_id ?? el.place_id ?? places.length}`,
       name,
       kind: el.type ?? el.category ?? 'place',
-      cuisine: el.extratags?.cuisine,
+      cuisine: tags.cuisine,
       address: [street, locality].filter(Boolean).join(', ') || undefined,
       lat,
       lng,
-      distanceM: Math.round(distanceM(originLat, originLng, lat, lng))
+      distanceM: Math.round(distanceM(originLat, originLng, lat, lng)),
+      openingHours: tags.opening_hours,
+      phone: tags['phone'] ?? tags['contact:telephone'],
+      website: tags['website'] ?? tags['contact:website'],
+      image: image ?? undefined
     });
   }
   places.sort((a, b) => a.distanceM - b.distanceM);

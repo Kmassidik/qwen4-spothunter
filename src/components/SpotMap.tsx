@@ -132,7 +132,7 @@ const SpotMap = forwardRef<SpotMapHandle, Props>(function SpotMap(
       seen.add(spot.id);
       if (current.has(spot.id)) continue;
       const el = document.createElement('button');
-      el.className = 'map-marker';
+      el.className = `map-marker${spot.id === selectedId ? ' selected' : ''}`;
       el.setAttribute('aria-label', spot.name);
       el.textContent = spot.name.slice(0, 1).toUpperCase();
       const marker = new maplibregl.Marker({ element: el })
@@ -148,7 +148,14 @@ const SpotMap = forwardRef<SpotMapHandle, Props>(function SpotMap(
         current.delete(id);
       }
     }
-  }, [spots]);
+  }, [spots, selectedId]);
+
+  // Selection highlight: toggle the .selected ring on existing markers.
+  useEffect(() => {
+    for (const [id, marker] of markersRef.current) {
+      marker.getElement().classList.toggle('selected', id === selectedId);
+    }
+  }, [selectedId]);
 
   // Sync discover pins (unsaved Nominatim finds).
   useEffect(() => {
@@ -161,7 +168,7 @@ const SpotMap = forwardRef<SpotMapHandle, Props>(function SpotMap(
       seen.add(pin.key);
       if (current.has(pin.key)) continue;
       const el = document.createElement('button');
-      el.className = `map-marker discover-pin${pin.selected ? ' selected' : ''}`;
+      el.className = 'map-marker discover-pin';
       el.setAttribute('aria-label', pin.label);
       el.textContent = '✦';
       const marker = new maplibregl.Marker({ element: el })
@@ -176,6 +183,14 @@ const SpotMap = forwardRef<SpotMapHandle, Props>(function SpotMap(
         marker.remove();
         current.delete(key);
       }
+    }
+  }, [discoverPins]);
+
+  // Discover-pin highlight: toggle the .selected ring as selection changes.
+  useEffect(() => {
+    for (const [key, marker] of discoverMarkersRef.current) {
+      const pin = discoverPins.find((p) => p.key === key);
+      marker.getElement().classList.toggle('selected', Boolean(pin?.selected));
     }
   }, [discoverPins]);
 

@@ -70,6 +70,43 @@ describe('parseNearbyPlaces', () => {
     expect(() => parseNearbyPlaces(null, ORIGIN.lat, ORIGIN.lng)).toThrow();
     expect(() => parseNearbyPlaces({ error: 'x' }, ORIGIN.lat, ORIGIN.lng)).toThrow();
   });
+
+  it('uses the OSM image tag when present, otherwise no image', () => {
+    const withTag = parseNearbyPlaces(
+      [
+        {
+          place_id: 1, osm_type: 'node', osm_id: 111, lat: '35.68', lon: '139.77',
+          name: 'Tagged', type: 'bar',
+          extratags: { image: 'https://example.com/photo.jpg' }
+        }
+      ],
+      ORIGIN.lat, ORIGIN.lng
+    );
+    expect(withTag[0].image).toBe('https://example.com/photo.jpg');
+
+    const bare = parseNearbyPlaces(
+      [
+        { place_id: 2, osm_type: 'node', osm_id: 222, lat: '35.68', lon: '139.77', name: 'Bare', type: 'bar' }
+      ],
+      ORIGIN.lat, ORIGIN.lng
+    );
+    expect(bare[0].image).toBeUndefined();
+  });
+
+  it('reads hours, phone, and website from extratags and extra.osm.tags', () => {
+    const json = [
+      {
+        place_id: 1, osm_type: 'node', osm_id: 1, lat: '35.68', lon: '139.77',
+        name: 'Rich', type: 'bar',
+        extratags: { opening_hours: 'Mo-Su 10:00-23:00' },
+        extra: { osm: { tags: { 'contact:telephone': '+62 21 555', website: 'https://rich.example' } } }
+      }
+    ];
+    const places = parseNearbyPlaces(json, ORIGIN.lat, ORIGIN.lng);
+    expect(places[0].openingHours).toBe('Mo-Su 10:00-23:00');
+    expect(places[0].phone).toBe('+62 21 555');
+    expect(places[0].website).toBe('https://rich.example');
+  });
 });
 
 describe('findNearbyFood', () => {

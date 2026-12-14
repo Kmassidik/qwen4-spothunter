@@ -55,6 +55,10 @@ export function openSpotDb(dbName: string = DEFAULT_DB_NAME): Promise<IDBPDataba
   });
 }
 
+// Monotonic suffix for video ids: Date.now() alone collides when two
+// videos are added in the same millisecond (tests, rapid saves).
+let videoCounter = 0;
+
 /** Create a SpotStore bound to an open database handle. */
 export function createSpotStore(db: IDBPDatabase<SpotHunterDB>): SpotStore {
   return {
@@ -102,7 +106,7 @@ export function createSpotStore(db: IDBPDatabase<SpotHunterDB>): SpotStore {
     },
     async addVideo({ videoId, title, notes }) {
       const video: VideoNote = {
-        id: `yt-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        id: `yt-${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${videoCounter++}`,
         videoId,
         url: `https://www.youtube.com/watch?v=${videoId}`,
         title: title?.trim() || 'Food inspiration',

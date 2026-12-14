@@ -597,6 +597,63 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
 
 .empty-emoji { font-size: 30px; margin-bottom: 6px; }
 
+/* Result thumbnail (gmaps-style photo strip). */
+.place .thumb {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 120px;
+  object-fit: cover;
+  border-radius: 10px;
+  background: #f2f5f1;
+}
+
+/* Pagination under the results. */
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 12px 0 4px;
+}
+
+.pager .btn { padding: 7px 12px; font-size: 12px; }
+
+.pager .tiny { font-size: 11px; color: var(--muted); }
+
+/* Detail card photo + info rows. */
+.detail-img {
+  width: 100%;
+  height: 150px;
+  object-fit: cover;
+  border-radius: 12px;
+  margin: 4px 0 8px;
+  background: #f2f5f1;
+}
+
+/* Manual location picker (topbar). */
+.manual-loc { position: relative; }
+
+.manual-pop {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 60;
+  width: 260px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: var(--shadow-md);
+}
+
+.manual-pop .row { display: flex; align-items: center; gap: 8px; }
+
+.manual-pop .row span { font-size: 11px; font-weight: 750; color: #58635d; width: 26px; }
+
+.manual-pop .search-input { flex: 1; height: 36px; min-width: 0; }
+
+.manual-pop .error { margin: 0; color: var(--danger); font-weight: 600; }
+
 .muted { color: var(--muted); }
 .small { font-size: 0.82rem; }
 .block { display: block; width: 100%; }
@@ -758,6 +815,11 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
   background: var(--accent);
   color: var(--accent-on);
   box-shadow: 0 0 0 4px rgba(20, 107, 80, 0.25);
+}
+
+/* Selected saved-spot marker: lime highlight ring (gmaps-style). */
+.map-marker.selected {
+  box-shadow: 0 0 0 4px var(--lime), 0 4px 12px rgba(26, 48, 32, 0.28);
 }
 
 .map-popup { font-size: var(--text-sm); }

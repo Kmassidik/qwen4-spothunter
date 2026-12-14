@@ -60,6 +60,10 @@ export default function App({ dbName }: AppProps) {
   const [discoverSort, setDiscoverSort] = useState<DiscoverSort>('distance');
   const [searchQuery, setSearchQuery] = useState('');
   const [searching, setSearching] = useState(false);
+  const [manualOpen, setManualOpen] = useState(false);
+  const [manualLat, setManualLat] = useState('');
+  const [manualLng, setManualLng] = useState('');
+  const [manualError, setManualError] = useState<string | null>(null);
   const toastTimer = useRef<number | undefined>(undefined);
   const quickRef = useRef<HTMLInputElement>(null);
   const mapRef = useRef<SpotMapHandle>(null);
@@ -177,6 +181,26 @@ export default function App({ dbName }: AppProps) {
     },
     [showToast, spots]
   );
+
+  /**
+   * Manual "my location": type coordinates, then discover around them.
+   * The browser geolocation API is blocked on http:// non-localhost origins,
+   * so this is the reliable fallback.
+   */
+  const handleManualLocation = useCallback(() => {
+    const lat = Number(manualLat);
+    const lng = Number(manualLng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+      setManualError('Enter valid coordinates (lat −90…90, lng −180…180).');
+      return;
+    }
+    const origin = { lat, lng };
+    setManualError(null);
+    setManualOpen(false);
+    setUserLocation(origin);
+    setSortMode('distance');
+    void runDiscover(origin);
+  }, [manualLat, manualLng, runDiscover]);
 
   const handleGeolocate = useCallback(() => {
     setGeoError(null);
@@ -564,6 +588,56 @@ export default function App({ dbName }: AppProps) {
           >
             ◎
           </button>
+          <div className="manual-loc">
+            <button
+              type="button"
+              className="btn"
+              data-testid="manual-loc-btn"
+              aria-expanded={manualOpen}
+              onClick={() => setManualOpen((v) => !v)}
+            >
+              📍 Set location
+            </button>
+            {manualOpen && (
+              <div className="manual-pop panel" data-testid="manual-loc-pop">
+                <p className="muted small">
+                  Type your coordinates — the browser GPS is often blocked on non-https sites.
+                </p>
+                <label className="row">
+                  <span>Lat</span>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    className="search-input"
+                    data-testid="manual-lat"
+                    placeholder="-6.2349"
+                    value={manualLat}
+                    onChange={(e) => setManualLat(e.target.value)}
+                  />
+                </label>
+                <label className="row">
+                  <span>Lng</span>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    className="search-input"
+                    data-testid="manual-lng"
+                    placeholder="106.9896"
+                    value={manualLng}
+                    onChange={(e) => setManualLng(e.target.value)}
+                  />
+                </label>
+                {manualError && (
+                  <p className="error small" role="alert" data-testid="manual-error">
+                    {manualError}
+                  </p>
+                )}
+                <button type="button" className="btn primary block" data-testid="manual-apply" onClick={handleManualLocation}>
+                  Use this location
+                </button>
+              </div>
+            )}
+          </div>
         </div>
 
         <div className="topbar-actions">

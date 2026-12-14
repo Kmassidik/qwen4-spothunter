@@ -156,6 +156,57 @@ describe('App component flow', () => {
     expect(screen.queryByTestId('spot-form')).toBeNull();
   });
 
+  it('sets a manual location and discovers around it (mocked Nominatim)', async () => {
+    const realFetch = global.fetch;
+    const calls: string[] = [];
+    global.fetch = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      calls.push(url);
+      const body = url.includes('amenity=')
+        ? [{ place_id: 1, osm_type: 'node', osm_id: 42, lat: '-6.2349', lon: '106.9896', name: 'Mock Bar', type: 'bar', category: 'amenity', address: {} }]
+        : [];
+      return new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      });
+    }) as typeof fetch;
+    try {
+      renderApp();
+      await waitFor(() => expect(screen.getByTestId('discover-empty')).toBeTruthy());
+
+      fireEvent.click(screen.getByTestId('manual-loc-btn'));
+      fireEvent.change(screen.getByTestId('manual-lat'), { target: { value: '-6.2349' } });
+      fireEvent.change(screen.getByTestId('manual-lng'), { target: { value: '106.9896' } });
+      fireEvent.click(screen.getByTestId('manual-apply'));
+
+      // Six amenity queries at Nominatim's 1 req/s policy: ~6-8s of real sleeps.
+      await waitFor(
+        () => {
+          expect(within(screen.getByTestId('discover-results')).getByText('Mock Bar')).toBeTruthy();
+        },
+        { timeout: 30_000, interval: 1000 }
+      );
+      expect(calls.some((u) => u.includes('nominatim.openstreetmap.org') && u.includes('viewbox'))).toBe(true);
+      expect(screen.getByTestId('location-label').textContent).toContain('-6.235');
+    } finally {
+      global.fetch = realFetch;
+    }
+  }, 60_000);
+
+  it('rejects invalid manual coordinates', async () => {
+    renderApp();
+    await waitFor(() => expect(screen.getByTestId('discover-empty')).toBeTruthy());
+
+    fireEvent.click(screen.getByTestId('manual-loc-btn'));
+    fireEvent.change(screen.getByTestId('manual-lat'), { target: { value: '999' } });
+    fireEvent.change(screen.getByTestId('manual-lng'), { target: { value: '106.9' } });
+    fireEvent.click(screen.getByTestId('manual-apply'));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('manual-error')).toBeTruthy();
+    });
+  });
+
   it('adds and removes a YouTube video note', async () => {
     renderApp();
     await waitFor(() => expect(screen.getByTestId('discover-empty')).toBeTruthy());

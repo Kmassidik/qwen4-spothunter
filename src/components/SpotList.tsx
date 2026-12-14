@@ -90,7 +90,7 @@ export default function SpotList({
                   {spot.triedOn && <span className="muted small"> · {spot.triedOn}</span>}
                   {spot.dish && <span className="muted small"> · {spot.dish}</span>}
                   {spot.address && <span className="muted small block">{spot.address}</span>}
-                  {distanceFor(spot) && <span className="muted small block">{distanceFor(spot)} away</span>}
+                  {distanceFor(spot) && <span className="muted small block">{distanceFor(spot)} away by km</span>}
                   {!hasPin(spot) && (
                     <span className="muted small block" data-testid={`nopin-${spot.id}`}>no pin yet — tap map to place it</span>
                   )}

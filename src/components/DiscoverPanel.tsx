@@ -1,4 +1,8 @@
+import { useState } from 'react';
 import type { NearbyPlace } from '../core/nearby';
+
+/** Results per page in the discover list. */
+export const PAGE_SIZE = 10;
 
 export interface PlaceEntry {
   key: string;
@@ -13,6 +17,14 @@ export interface PlaceEntry {
   distanceM: number | null;
   /** Already saved as a spot (deduped by placeId). */
   saved: boolean;
+  /** Photo URL (gmaps-style thumbnail), when OSM has one. */
+  image?: string;
+  /** Opening hours, when mapped. */
+  openingHours?: string;
+  /** Phone, when mapped. */
+  phone?: string;
+  /** Website, when mapped. */
+  website?: string;
 }
 
 export type DiscoverFilter = 'all' | 'restaurant' | 'cafe' | 'fast_food' | 'bar';
@@ -33,8 +45,8 @@ export function kindLabel(kind: string): string {
 
 export function formatKm(distanceM: number | null): string {
   if (distanceM === null) return 'added by you';
-  if (distanceM < 1000) return `${Math.round(distanceM)} m away`;
-  return `${(distanceM / 1000).toFixed(1)} km away`;
+  if (distanceM < 1000) return `${Math.round(distanceM)} m away by km`;
+  return `${(distanceM / 1000).toFixed(1)} km away by km`;
 }
 
 export function matchesFilter(entry: PlaceEntry, filter: DiscoverFilter): boolean {
@@ -61,7 +73,11 @@ export function toPlaceEntry(place: NearbyPlace, savedPlaceIds: Set<string>): Pl
     lat: place.lat,
     lng: place.lng,
     distanceM: place.distanceM,
-    saved: savedPlaceIds.has(place.id)
+    saved: savedPlaceIds.has(place.id),
+    image: place.image,
+    openingHours: place.openingHours,
+    phone: place.phone,
+    website: place.website
   };
 }
 
@@ -98,10 +114,18 @@ export default function DiscoverPanel({
   onSave,
   onStartExplore
 }: Props) {
+  const [page, setPage] = useState(1);
+
   const visible = sortEntries(
     entries.filter((e) => matchesFilter(e, filter)),
     sort
   );
+
+  // Page is clamped at render time (never via effect): if the result set
+  // shrinks below the current page, snap to the last valid page.
+  const pageCount = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
+  const safePage = Math.min(page, pageCount);
+  const pageItems = visible.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   return (
     <div className="discover-panel" data-testid="discover-panel">
@@ -139,7 +163,7 @@ export default function DiscoverPanel({
         </select>
       </div>
 
-      <div className="results" data-testid="discover-results">
+      <div className="results" data-testid="discover-results" data-page={safePage}>
         {loading && (
           <p className="empty muted" data-testid="discover-loading">
             Searching food places around you… this takes a few seconds.
@@ -165,13 +189,24 @@ export default function DiscoverPanel({
             No places in this filter. Try another category or search area.
           </p>
         )}
-        {visible.map((entry) => (
+        {pageItems.map((entry) => (
           <article
             key={entry.key}
             className={`place ${selectedKey === entry.key ? 'selected' : ''}`}
             data-testid={`place-${entry.placeId}`}
             onClick={() => onSelect(entry)}
           >
+            {entry.image && (
+              <img
+                className="thumb"
+                src={entry.image}
+                alt={entry.name}
+                loading="lazy"
+                onError={(e) => {
+                  (e.currentTarget as HTMLImageElement).style.display = 'none';
+                }}
+              />
+            )}
             <div>
               <h3>{entry.name}</h3>
               <div className="meta">
@@ -181,6 +216,7 @@ export default function DiscoverPanel({
               <div className="tags">
                 <span className="tag">Nearby find</span>
                 {entry.cuisine && <span className="tag">{entry.cuisine}</span>}
+                {entry.openingHours && <span className="tag">{entry.openingHours}</span>}
               </div>
             </div>
             <button
@@ -197,6 +233,31 @@ export default function DiscoverPanel({
             </button>
           </article>
         ))}
+        {pageCount > 1 && (
+          <div className="pager" data-testid="discover-pager">
+            <button
+              type="button"
+              className="btn"
+              data-testid="page-prev"
+              disabled={safePage <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+            >
+              ← Prev
+            </button>
+            <span className="tiny">
+              Page {safePage} / {pageCount}
+            </span>
+            <button
+              type="button"
+              className="btn"
+              data-testid="page-next"
+              disabled={safePage >= pageCount}
+              onClick={() => setPage((p) => Math.min(pageCount, p + 1))}
+            >
+              Next →
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

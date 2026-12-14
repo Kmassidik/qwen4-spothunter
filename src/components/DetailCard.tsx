@@ -17,6 +17,14 @@ export interface DetailInfo {
   saved: boolean;
   hasPin: boolean;
   sourceUrl?: string;
+  /** Photo (gmaps-style thumbnail), when known. */
+  image?: string;
+  /** Opening hours, when mapped. */
+  openingHours?: string;
+  /** Phone, when mapped. */
+  phone?: string;
+  /** Website, when mapped. */
+  website?: string;
 }
 
 export function detailFromSpot(spot: Spot): DetailInfo {
@@ -40,7 +48,11 @@ export function detailFromEntry(entry: PlaceEntry): DetailInfo {
     lat: entry.lat,
     lng: entry.lng,
     saved: entry.saved,
-    hasPin: true
+    hasPin: true,
+    image: entry.image,
+    openingHours: entry.openingHours,
+    phone: entry.phone,
+    website: entry.website
   };
 }
 
@@ -76,6 +88,33 @@ export default function DetailCard({ detail, userLocation, onSave, onClose }: Pr
         </button>
       </div>
       <p data-testid="detail-address">{detail.address}</p>
+      {detail.image && (
+        <img
+          className="detail-img"
+          src={detail.image}
+          alt={detail.name}
+          loading="lazy"
+          onError={(e) => {
+            (e.currentTarget as HTMLImageElement).style.display = 'none';
+          }}
+        />
+      )}
+      {detail.openingHours && (
+        <p className="muted small" data-testid="detail-hours">
+          🕒 {detail.openingHours}
+        </p>
+      )}
+      {(detail.phone || detail.website) && (
+        <p className="muted small">
+          {detail.phone && <span data-testid="detail-phone">☎ {detail.phone}</span>}
+          {detail.phone && detail.website && ' · '}
+          {detail.website && (
+            <a href={detail.website} target="_blank" rel="noreferrer" data-testid="detail-website">
+              Website ↗
+            </a>
+          )}
+        </p>
+      )}
       {detail.sourceUrl && (
         <p>
           <a href={detail.sourceUrl} target="_blank" rel="noreferrer">
