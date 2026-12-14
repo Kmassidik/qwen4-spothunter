@@ -1,0 +1,40 @@
+/**
+ * Share-sheet / paste-link bridge.
+ *
+ * When a user shares a video URL (TikTok/YouTube/Reels/anything) into the app
+ * — via the Web Share Target API (?url=...&title=...) or by pasting text into
+ * the "add from link" box — we extract the URL and pre-fill a spot draft.
+ *
+ * No scraping, no extraction of place names: the URL is stored verbatim as
+ * provenance and the user confirms the place manually (SPEC §3).
+ */
+
+/** Matches http(s) URLs; stops at whitespace or common trailing punctuation. */
+const URL_RE = /https?:\/\/[^\s<>"'()]+[^\s<>"'(),.!?]/i;
+
+/**
+ * Extract the first plausible http(s) URL from arbitrary pasted/shared text.
+ * Returns the URL, or null when none is found.
+ */
+export function extractUrl(text: string): string | null {
+  const m = URL_RE.exec(text);
+  return m ? m[0] : null;
+}
+
+/**
+ * Parse incoming share-target query params (from the Web Share Target API or
+ * a manually-constructed URL) into a spot draft pre-fill.
+ */
+export function parseShareTarget(params: URLSearchParams): { url: string | null; name: string | null } {
+  const url = params.get('url');
+  const title = params.get('title') ?? params.get('text');
+  return {
+    url: url && URL_RE.test(url) ? url : extractUrl(params.toString()),
+    name: title && title.trim().length > 0 ? title.trim() : null
+  };
+}
+
+/** Is this URL a known video platform? (UI hint only, never blocking.) */
+export function isKnownVideoPlatform(url: string): boolean {
+  return /(?:^|\.)?(?:tiktok\.com|youtu\.be|youtube\.com|instagram\.com|facebook\.com|fb\.watch)\//i.test(url);
+}

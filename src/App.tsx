@@ -1,0 +1,411 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { Spot, SpotInput } from './core/types';
+import { openStore, type SpotStore } from './core/storage';
+import { filterByStatus, hasPin, sortSpots, type SortMode, type StatusFilter } from './core/spots';
+import { distanceKm, formatDistance } from './core/geo';
+import { parseSpotsDocument } from './core/validation';
+import { serializeExport } from './core/export';
+import { extractUrl, parseShareTarget } from './core/share';
+import SpotForm from './components/SpotForm';
+import SpotList from './components/SpotList';
+import SpotMap from './components/SpotMap';
+
+type View = 'list' | 'map';
+type AddMode = 'none' | 'form' | 'map-pick';
+
+interface UserLocation {
+  lat: number;
+  lng: number;
+}
+
+export default function App() {
+  const [store, setStore] = useState<SpotStore | null>(null);
+  const dbName = import.meta.env?.VITE_DB_NAME ?? 'spothunter';
+  // Parsed per mount (not in an effect, to avoid effect-body setState):
+  // the share-target URL pre-fills the add form and is cleaned from the URL
+  // so a refresh does not re-open the form.
+  const [initialShare] = useState(() => {
+    const share = parseShareTarget(new URLSearchParams(window.location.search));
+    if (share.url) window.history.replaceState({}, '', window.location.pathname);
+    return share;
+  });
+  const [storageError, setStorageError] = useState<string | null>(null);
+  const [spots, setSpots] = useState<Spot[]>([]);
+  const [view, setView] = useState<View>('list');
+  const [filter, setFilter] = useState<StatusFilter>('all');
+  const [sortMode, setSortMode] = useState<SortMode>('newest');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [addMode, setAddMode] = useState<AddMode>(initialShare.url ? 'form' : 'none');
+  const [editing, setEditing] = useState<Spot | null>(null);
+  const [userLocation, setUserLocation] = useState<UserLocation | null>(null);
+  const [geoError, setGeoError] = useState<string | null>(null);
+  const [pendingDraft, setPendingDraft] = useState<SpotInput | null>(
+    initialShare.url ? { name: initialShare.name ?? '', sourceUrl: initialShare.url } : null
+  );
+  const [toast, setToast] = useState<string | null>(null);
+  const importRef = useRef<HTMLInputElement>(null);
+  const toastTimer = useRef<number | undefined>(undefined);
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(null), 3000);
+  }, []);
+
+  // Boot: open IndexedDB, load spots, handle share-target params.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const s = await openStore(dbName);
+        if (cancelled) return;
+        setStore(s);
+        setSpots(await s.getAll());
+      } catch (err) {
+        console.error(err);
+        if (!cancelled) {
+          setStorageError(
+            'Could not open local storage (private browsing?). Spots cannot be saved in this mode.'
+          );
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [dbName]);
+
+  const refresh = useCallback(async () => {
+    if (!store) return;
+    setSpots(await store.getAll());
+  }, [store]);
+
+  const handleSave = useCallback(
+    async (draft: SpotInput) => {
+      if (!store) return;
+      try {
+        await store.upsert(draft);
+        setAddMode('none');
+        setEditing(null);
+        setPendingDraft(null);
+        await refresh();
+        showToast(draft.id ? 'Spot updated.' : 'Spot saved.');
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Could not save spot.');
+      }
+    },
+    [store, refresh, showToast]
+  );
+
+  const handleDelete = useCallback(
+    async (id: string) => {
+      if (!store) return;
+      await store.delete(id);
+      if (selectedId === id) setSelectedId(null);
+      await refresh();
+      showToast('Spot deleted.');
+    },
+    [store, selectedId, refresh, showToast]
+  );
+
+  const handleToggleStatus = useCallback(
+    async (id: string) => {
+      if (!store) return;
+      const spot = spots.find((s) => s.id === id);
+      if (!spot) return;
+      await store.setStatus(id, spot.status === 'tried' ? 'wishlist' : 'tried');
+      await refresh();
+    },
+    [store, spots, refresh]
+  );
+
+  const handleMapPick = useCallback(
+    (lat: number, lng: number) => {
+      setPendingDraft((prev) => ({ ...(prev ?? { name: '' }), lat, lng }));
+      setAddMode('form');
+      setView('list');
+    },
+    []
+  );
+
+  const handleGeolocate = useCallback(() => {
+    setGeoError(null);
+    if (!('geolocation' in navigator)) {
+      setGeoError('Geolocation is not supported by this browser.');
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setUserLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        setSortMode('distance');
+        showToast('Sorted by distance from you.');
+      },
+      (err) => setGeoError(err.message || 'Could not get your location.')
+    );
+  }, [showToast]);
+
+  const handleExport = useCallback(() => {
+    const json = serializeExport(spots);
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `spothunter-export-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }, [spots]);
+
+  const handleImportFile = useCallback(
+    async (file: File) => {
+      if (!store) return;
+      try {
+        const text = await file.text();
+        const doc = parseSpotsDocument(JSON.parse(text));
+        if (!doc) throw new Error('Malformed spot records in file.');
+        await store.replaceAll(doc);
+        await refresh();
+        showToast(`Imported ${doc.length} spot${doc.length === 1 ? '' : 's'}.`);
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Import failed.');
+      }
+    },
+    [store, refresh, showToast]
+  );
+
+  const handlePasteLink = useCallback((text: string) => {
+    const url = extractUrl(text);
+    if (!url) {
+      showToast('No link found in that text.');
+      return;
+    }
+    setPendingDraft((prev) => ({ ...(prev ?? { name: '' }), sourceUrl: url }));
+    setAddMode('form');
+  }, [showToast]);
+
+  const visible = useMemo(() => {
+    const filtered = filterByStatus(spots, filter);
+    return sortSpots(filtered, sortMode, userLocation ?? undefined);
+  }, [spots, filter, sortMode, userLocation]);
+
+  const pinned = useMemo(() => spots.filter(hasPin), [spots]);
+  const selected = useMemo(() => spots.find((s) => s.id === selectedId) ?? null, [spots, selectedId]);
+  const storeLoading = store === null && storageError === null;
+
+  const distanceFor = useCallback(
+    (spot: Spot): string | null => {
+      if (!userLocation || !hasPin(spot)) return null;
+      return formatDistance(distanceKm(userLocation.lat, userLocation.lng, spot.lat, spot.lng));
+    },
+    [userLocation]
+  );
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <h1>SpotHunter</h1>
+        <nav className="viewswitch" aria-label="View">
+          <button
+            type="button"
+            className={view === 'list' ? 'active' : ''}
+            onClick={() => setView('list')}
+          >
+            List
+          </button>
+          <button
+            type="button"
+            className={view === 'map' ? 'active' : ''}
+            onClick={() => setView('map')}
+          >
+            Map
+          </button>
+        </nav>
+      </header>
+
+      {storageError && (
+        <div className="banner error" role="alert">
+          {storageError}
+        </div>
+      )}
+      {geoError && (
+        <div className="banner warn" role="alert">
+          {geoError}
+        </div>
+      )}
+
+      {storeLoading ? (
+        <main className="content">
+          <section className="panel loading-panel" aria-label="Loading" data-testid="loading">
+            <span className="loading-dot" aria-hidden="true" />
+            <p className="muted">Opening your local spot library…</p>
+          </section>
+        </main>
+      ) : (
+      <main className="content">
+        {view === 'list' ? (
+          <section className="panel" aria-label="Spots">
+            <div className="toolbar">
+              <button type="button" id="add-spot-btn" onClick={() => { setEditing(null); setAddMode('form'); }}>
+                + Add spot
+              </button>
+              <button type="button" onClick={handleGeolocate} id="near-me-btn">
+                Near me
+              </button>
+              <button type="button" onClick={handleExport} id="export-btn">
+                Export JSON
+              </button>
+              <button type="button" onClick={() => importRef.current?.click()} id="import-btn">
+                Import JSON
+              </button>
+              <input
+                ref={importRef}
+                type="file"
+                accept="application/json,.json"
+                hidden
+                data-testid="import-input"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) void handleImportFile(f);
+                  e.target.value = '';
+                }}
+              />
+            </div>
+
+            <div className="paste-row">
+              <label htmlFor="paste-link">Add from link:</label>
+              <input
+                id="paste-link"
+                type="text"
+                placeholder="Paste a TikTok / YouTube / Reels link…"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handlePasteLink((e.target as HTMLInputElement).value);
+                }}
+                data-testid="paste-link"
+              />
+              <button type="button" onClick={() => {
+                const el = document.getElementById('paste-link') as HTMLInputElement | null;
+                if (el) handlePasteLink(el.value);
+              }}>
+                Use link
+              </button>
+            </div>
+
+            <div className="filters">
+              <label>
+                Status:{' '}
+                <select
+                  value={filter}
+                  onChange={(e) => setFilter(e.target.value as StatusFilter)}
+                  data-testid="status-filter"
+                >
+                  <option value="all">All</option>
+                  <option value="wishlist">Wishlist</option>
+                  <option value="tried">Tried</option>
+                </select>
+              </label>
+              <label>
+                Sort:{' '}
+                <select
+                  value={sortMode}
+                  onChange={(e) => setSortMode(e.target.value as SortMode)}
+                  data-testid="sort-mode"
+                >
+                  <option value="newest">Newest</option>
+                  <option value="oldest">Oldest</option>
+                  <option value="distance">Distance</option>
+                </select>
+              </label>
+            </div>
+
+            {addMode === 'form' && (
+              <SpotForm
+                key={editing?.id ?? 'new'}
+                initial={editing ?? pendingDraft ?? undefined}
+                onSave={handleSave}
+                onCancel={() => {
+                  setAddMode('none');
+                  setEditing(null);
+                  setPendingDraft(null);
+                }}
+              />
+            )}
+
+            <SpotList
+              spots={visible}
+              selectedId={selectedId}
+              onSelect={setSelectedId}
+              onEdit={(spot) => { setEditing(spot); setPendingDraft(null); setAddMode('form'); }}
+              onDelete={handleDelete}
+              onToggleStatus={handleToggleStatus}
+              distanceFor={distanceFor}
+              emptyHint={spots.length === 0 ? 'No spots yet. Add one, or paste a video link.' : 'No spots match this filter.'}
+            />
+          </section>
+        ) : (
+          <section className="panel map-panel" aria-label="Map">
+            <div className="toolbar">
+              <button
+                type="button"
+                id="add-mode-btn"
+                className={addMode === 'map-pick' ? 'active' : ''}
+                onClick={() => setAddMode(addMode === 'map-pick' ? 'none' : 'map-pick')}
+              >
+                {addMode === 'map-pick' ? 'Cancel pin drop' : 'Drop a pin'}
+              </button>
+              {selected && (
+                <button type="button" onClick={() => { setEditing(selected); setSelectedId(null); setView('list'); }}>
+                  Edit “{selected.name}”
+                </button>
+              )}
+            </div>
+            <SpotMap
+              spots={pinned}
+              selectedId={selectedId}
+              onSelect={setSelectedId}
+              addMode={addMode === 'map-pick'}
+              onMapPick={handleMapPick}
+              focus={selected}
+            />
+            {selected && (
+              <div className="popup-card" data-testid="marker-popup">
+                <h3>{selected.name}</h3>
+                {selected.address && <p className="muted">{selected.address}</p>}
+                {selected.dish && <p>Dish: {selected.dish}</p>}
+                {selected.note && <p>{selected.note}</p>}
+                {selected.sourceUrl && (
+                  <p>
+                    <a href={selected.sourceUrl} target="_blank" rel="noreferrer">
+                      Source video
+                    </a>
+                  </p>
+                )}
+                <p className="muted">
+                  {selected.status === 'tried'
+                    ? `Tried${selected.triedOn ? ` on ${selected.triedOn}` : ''}`
+                    : 'Wishlist'}
+                </p>
+                <div className="row">
+                  <button type="button" onClick={() => void handleToggleStatus(selected.id)}>
+                    Mark {selected.status === 'tried' ? 'wishlist' : 'tried'}
+                  </button>
+                  <button type="button" onClick={() => setSelectedId(null)}>Close</button>
+                </div>
+              </div>
+            )}
+          </section>
+        )}
+      </main>
+      )}
+
+      {toast && (
+        <div className="toast" role="status" data-testid="toast">
+          {toast}
+        </div>
+      )}
+
+      <footer className="footer">
+        Local-first: your spots live in this browser only. Map tiles need network.
+      </footer>
+    </div>
+  );
+}
