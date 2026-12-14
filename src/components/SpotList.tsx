@@ -115,8 +115,14 @@ export default function SpotList({
                     Share
                   </button>
                   {hasPin(spot) && onOpenMaps && (
-                    <button type="button" onClick={() => onOpenMaps(spot)} data-testid={`maps-${spot.id}`}>
-                      Maps
+                    <button
+                      type="button"
+                      className="maps-btn"
+                      onClick={() => onOpenMaps(spot)}
+                      data-testid={`maps-${spot.id}`}
+                      title="Open this place in Google Maps"
+                    >
+                      ↗ Open in Google Maps
                     </button>
                   )}
                   <button type="button" onClick={() => onToggleStatus(spot.id)} data-testid={`toggle-${spot.id}`}>

@@ -102,16 +102,18 @@ export function createSpotStore(db: IDBPDatabase<SpotHunterDB>): SpotStore {
     },
     async listVideos() {
       const all = await db.getAll(VIDEO_STORE);
-      return all.sort((a, b) => b.created - a.created);
+      // Newest first; `seq` breaks same-millisecond ties deterministically.
+      return all.sort((a, b) => b.created - a.created || (b.seq ?? 0) - (a.seq ?? 0));
     },
     async addVideo({ videoId, title, notes }) {
       const video: VideoNote = {
-        id: `yt-${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${videoCounter++}`,
+        id: `yt-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         videoId,
         url: `https://www.youtube.com/watch?v=${videoId}`,
         title: title?.trim() || 'Food inspiration',
         notes: notes?.trim() ?? '',
-        created: Date.now()
+        created: Date.now(),
+        seq: videoCounter++
       };
       await db.put(VIDEO_STORE, video);
       return video;

@@ -136,11 +136,12 @@ export default function DetailCard({ detail, userLocation, onSave, onClose }: Pr
         {hasPin({ lat: detail.lat, lng: detail.lng } as Spot) && (
           <button
             type="button"
-            className="btn"
+            className="btn primary"
             data-testid="detail-directions"
+            title="Open this place in Google Maps"
             onClick={() => window.open(mapsDirectionsUrl(detail.lat, detail.lng), '_blank', 'noopener')}
           >
-            ↗ Directions
+            ↗ Open in Google Maps
           </button>
         )}
       </div>

@@ -65,6 +65,12 @@ export interface VideoNote {
   notes: string;
   /** Epoch milliseconds. */
   created: number;
+  /**
+   * Insertion sequence (monotonic). Date.now() alone collides when two
+   * notes are added in the same millisecond; this breaks the tie so
+   * "newest first" ordering is deterministic.
+   */
+  seq?: number;
 }
 
 /** Default map view: Bekasi, Indonesia (the prototype's home area). */

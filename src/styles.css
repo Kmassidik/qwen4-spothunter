@@ -526,6 +526,15 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
 .spot-actions button.danger { color: var(--danger); }
 .spot-actions button.danger:hover { border-color: var(--danger); }
 
+/* "Open in Google Maps" — the one-tap go-there action, kept prominent. */
+.spot-actions button.maps-btn {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-on);
+  font-weight: 700;
+}
+.spot-actions button.maps-btn:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+
 /* ---------- Discover results (prototype .place cards) ---------- */
 
 .discover-panel { display: flex; flex-direction: column; flex: 1; min-height: 0; }
