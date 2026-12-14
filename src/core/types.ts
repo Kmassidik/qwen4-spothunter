@@ -17,6 +17,8 @@ export interface Spot {
   status: SpotStatus;
   triedOn?: string; // ISO date (YYYY-MM-DD), set when status flips to 'tried'
   favorite?: boolean; // bookmarked by the user
+  /** OSM place id this spot was saved from (dedupes discover saves). */
+  placeId?: string;
   createdAt: string; // ISO timestamp
   updatedAt: string; // ISO timestamp
 }
@@ -34,6 +36,7 @@ export interface SpotInput {
   status?: SpotStatus;
   triedOn?: string;
   favorite?: boolean;
+  placeId?: string;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -48,6 +51,22 @@ export interface NewSpotDraft {
   dish?: string;
 }
 
-/** Default map view: world-ish, Europe-centered fallback. */
-export const DEFAULT_CENTER: [number, number] = [10.0, 51.5];
-export const DEFAULT_ZOOM = 2;
+/**
+ * A saved YouTube food video with the user's own notes (prototype's
+ * "YouTube notes" tab). Stored in its own IndexedDB object store.
+ */
+export interface VideoNote {
+  id: string;
+  /** The 11-char YouTube video id parsed from the URL. */
+  videoId: string;
+  /** Canonical watch URL. */
+  url: string;
+  title: string;
+  notes: string;
+  /** Epoch milliseconds. */
+  created: number;
+}
+
+/** Default map view: Bekasi, Indonesia (the prototype's home area). */
+export const DEFAULT_CENTER: [number, number] = [106.9896, -6.2349];
+export const DEFAULT_ZOOM = 12;

@@ -80,6 +80,7 @@ interface NominatimResult {
   lat?: string;
   lon?: string;
   name?: string;
+  display_name?: string;
   type?: string;
   category?: string;
   address?: Record<string, string>;
@@ -142,6 +143,47 @@ async function fetchPage(url: string, fetchImpl: typeof fetch): Promise<Nominati
 /** Sleep for `ms` (Nominatim asks for ≤1 request/second). */
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** A geocoded point for the search bar ("search a place, discover around it"). */
+export interface GeoHit {
+  lat: number;
+  lng: number;
+  name: string;
+}
+
+/**
+ * Geocode a free-text query to its best Nominatim match (the search bar's
+ * "no local hits → look the place up → discover around it" leg).
+ * Returns null when nothing matches; throws on network/parse failure.
+ */
+export async function geocodeFirst(
+  query: string,
+  fetchImpl: typeof fetch = fetch
+): Promise<GeoHit | null> {
+  const params = new URLSearchParams({ q: query, format: 'jsonv2', limit: '1' });
+  let results: NominatimResult[];
+  try {
+    results = await fetchPage(`${NOMINATIM_URL}?${params.toString()}`, fetchImpl);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (msg === 'network')
+      throw new Error('Place search failed — check your connection.', { cause: err });
+    throw new Error('Place search is busy right now. Try again in a minute.', { cause: err });
+  }
+  const el = results[0];
+  if (!el) return null;
+  const lat = Number(el.lat);
+  const lng = Number(el.lon);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  const name =
+    el.name?.trim() ||
+    el.display_name?.trim() ||
+    [el.address?.suburb, el.address?.city, el.address?.town, el.address?.village]
+      .filter(Boolean)
+      .join(', ') ||
+    query;
+  return { lat, lng, name };
 }
 
 /**

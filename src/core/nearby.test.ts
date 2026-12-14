@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'bun:test';
-import { buildNominatimUrl, parseNearbyPlaces, findNearbyFood } from './nearby';
+import { buildNominatimUrl, parseNearbyPlaces, findNearbyFood, geocodeFirst } from './nearby';
 
 const ORIGIN = { lat: 35.68, lng: 139.77 };
 
@@ -120,5 +120,46 @@ describe('findNearbyFood', () => {
       new Response(JSON.stringify([]), { status: 200, headers: { 'Content-Type': 'application/json' } })) as typeof fetch;
     const places = await findNearbyFood(ORIGIN.lat, ORIGIN.lng, 1000, fetchImpl, noSleep);
     expect(places).toEqual([]);
+  });
+});
+
+describe('geocodeFirst', () => {
+  const jsonBody = (body: unknown, contentType = 'application/json') =>
+    new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': contentType } });
+
+  it('returns the top match with name fallback to the query', async () => {
+    const fetchImpl = (async () =>
+      jsonBody([
+        {
+          place_id: 1,
+          osm_type: 'node',
+          osm_id: 11,
+          lat: '-6.2349',
+          lon: '106.9896',
+          display_name: 'Bekasi, Jawa Barat',
+          address: { city: 'Bekasi' }
+        }
+      ])) as typeof fetch;
+    const hit = await geocodeFirst('bekasi', fetchImpl);
+    expect(hit).toEqual({ lat: -6.2349, lng: 106.9896, name: 'Bekasi, Jawa Barat' });
+  });
+
+  it('falls back to the query when the result has no name', async () => {
+    const fetchImpl = (async () =>
+      jsonBody([{ place_id: 1, lat: '35.68', lon: '139.77' }])) as typeof fetch;
+    const hit = await geocodeFirst('somewhere', fetchImpl);
+    expect(hit?.name).toBe('somewhere');
+  });
+
+  it('returns null when nothing matches', async () => {
+    const fetchImpl = (async () => jsonBody([])) as typeof fetch;
+    expect(await geocodeFirst('zzz qqq', fetchImpl)).toBeNull();
+  });
+
+  it('reports network failures with a readable message', async () => {
+    const fetchImpl = (async () => {
+      throw new Error('offline');
+    }) as unknown as typeof fetch;
+    await expect(geocodeFirst('x', fetchImpl)).rejects.toThrow(/connection/i);
   });
 });

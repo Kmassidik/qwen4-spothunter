@@ -11,11 +11,13 @@ import { test, expect } from '@playwright/test';
 test('add a spot, tag it tried, and it persists across reload', async ({ page }) => {
   await page.goto('/app');
 
-  // Empty state on first load.
-  await expect(page.getByTestId('empty-hint')).toBeVisible();
+  // Discover tab is the default landing view.
+  await expect(page.getByTestId('discover-empty')).toBeVisible();
 
-  // Open the add form and fill it in.
-  await page.getByRole('button', { name: '+ Add spot' }).click();
+  // Open the Saved tab, add a spot.
+  await page.getByTestId('tab-saved').click();
+  await expect(page.getByTestId('empty-hint')).toBeVisible();
+  await page.getByTestId('add-spot-btn').click();
   await page.getByTestId('spot-name').fill('Ichiran Ramen');
   await page.getByTestId('spot-address').fill('12-1 Ramen Alley, Tokyo');
   await page.getByTestId('spot-dish').fill('the 30-cheese ramen');
@@ -31,8 +33,10 @@ test('add a spot, tag it tried, and it persists across reload', async ({ page })
   await page.getByRole('button', { name: 'Mark tried' }).click();
   await expect(page.locator('.spot-item').getByText('tried')).toBeVisible();
 
-  // Reload: the spot persists (IndexedDB), still tagged tried.
+  // Reload: the spot persists (IndexedDB); Saved tab remembers its filter? No —
+  // the app boots on Discover, so switch back and check persistence.
   await page.reload();
+  await page.getByTestId('tab-saved').click();
   await expect(page.getByText('Ichiran Ramen')).toBeVisible();
   await expect(page.locator('.spot-item').getByText('tried')).toBeVisible();
 
@@ -43,25 +47,27 @@ test('add a spot, tag it tried, and it persists across reload', async ({ page })
 
 test('paste-link quick-captures a spot on Enter (one tap)', async ({ page }) => {
   await page.goto('/app');
-  await expect(page.getByTestId('empty-hint')).toBeVisible();
+  await expect(page.getByTestId('discover-empty')).toBeVisible();
 
   // Paste a link with surrounding text into the quick-capture box, hit Enter.
   await page.getByTestId('paste-link').fill('found this https://www.tiktok.com/@ramenking/video/7422 cool');
   await page.getByTestId('paste-link').press('Enter');
 
-  // The spot is saved immediately — no form, just the list entry.
+  // The spot is saved immediately — no form, just the Saved-tab list entry.
+  await page.getByTestId('tab-saved').click();
   const spotName = page.locator('.spot-name', { hasText: 'tiktok spot' });
   await expect(spotName).toBeVisible();
   await expect(page.getByTestId('spot-form')).toBeHidden();
   // It persists across reload (quick capture is not a draft).
   await page.reload();
+  await page.getByTestId('tab-saved').click();
   await expect(page.locator('.spot-name', { hasText: 'tiktok spot' })).toBeVisible();
 });
 
-test('the map workspace renders with the spot rail', async ({ page }) => {
+test('the map-first layout renders sidebar and map', async ({ page }) => {
   await page.goto('/app');
-  await expect(page.getByTestId('empty-hint')).toBeVisible();
-  await expect(page.locator('.workspace')).toBeVisible();
-  await expect(page.locator('.rail')).toBeVisible();
-  await expect(page.locator('.map-hero')).toBeVisible();
+  await expect(page.getByTestId('discover-empty')).toBeVisible();
+  await expect(page.locator('.layout')).toBeVisible();
+  await expect(page.getByTestId('sidebar')).toBeVisible();
+  await expect(page.getByTestId('maparea')).toBeVisible();
 });

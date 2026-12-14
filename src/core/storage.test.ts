@@ -4,9 +4,10 @@ import { createSpotStore, openSpotDb, type SpotStore } from './storage';
 import type { Spot } from './types';
 
 async function freshStore(): Promise<SpotStore> {
-  // Same db across tests; clear the store between tests for isolation.
+  // Same db across tests; clear the stores between tests for isolation.
   const db = await openSpotDb();
   await db.clear('spots');
+  await db.clear('videos');
   return createSpotStore(db);
 }
 
@@ -100,5 +101,45 @@ describe('SpotStore (IndexedDB)', () => {
     const store2 = createSpotStore(db2);
     const all = await store2.getAll();
     expect(all.map((s) => s.name)).toContain('Persistent');
+  });
+});
+
+describe('SpotStore videos (YouTube notes)', () => {
+  let store: SpotStore;
+
+  beforeEach(async () => {
+    store = await freshStore();
+  });
+
+  it('adds a video with a canonical watch URL and defaults', async () => {
+    const video = await store.addVideo({ videoId: 'dQw4w9WgXcQ', title: '  Ramen tour  ', notes: '  go here  ' });
+    expect(video.videoId).toBe('dQw4w9WgXcQ');
+    expect(video.url).toBe('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+    expect(video.title).toBe('Ramen tour');
+    expect(video.notes).toBe('go here');
+    expect(video.id).toMatch(/^yt-/);
+
+    const all = await store.listVideos();
+    expect(all).toHaveLength(1);
+    expect(all[0].id).toBe(video.id);
+  });
+
+  it('defaults a missing title to Food inspiration', async () => {
+    const video = await store.addVideo({ videoId: 'abcdefghijk' });
+    expect(video.title).toBe('Food inspiration');
+    expect(video.notes).toBe('');
+  });
+
+  it('lists videos newest first', async () => {
+    const first = await store.addVideo({ videoId: 'aaaaaaaaaaa' });
+    const second = await store.addVideo({ videoId: 'bbbbbbbbbbb' });
+    const all = await store.listVideos();
+    expect(all.map((v) => v.id)).toEqual([second.id, first.id]);
+  });
+
+  it('deletes a video', async () => {
+    const video = await store.addVideo({ videoId: 'ccccccccccc' });
+    await store.deleteVideo(video.id);
+    expect(await store.listVideos()).toHaveLength(0);
   });
 });

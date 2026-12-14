@@ -1,9 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import maplibregl, { type Map as MLMap, type Popup } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { Spot } from '../core/types';
 import { DEFAULT_CENTER, DEFAULT_ZOOM } from '../core/types';
 import { hasPin } from '../core/spots';
+
+/** Imperative handle for parent-driven map moves (discover results, search). */
+export interface SpotMapHandle {
+  /** Ease the map to a point at a zoom level (no-op without WebGL). */
+  focusPoint: (lat: number, lng: number, zoom?: number) => void;
+}
 
 interface Props {
   spots: Spot[];
@@ -12,6 +18,11 @@ interface Props {
   addMode: boolean;
   onMapPick: (lat: number, lng: number) => void;
   focus: Spot | null;
+  /** Discover result pins (unsaved Nominatim finds). */
+  discoverPins?: Array<{ key: string; lat: number; lng: number; label: string; selected: boolean }>;
+  onDiscoverPin?: (key: string) => void;
+  /** Map click outside add mode: select the spot under the cursor (if any). */
+  onMapSelect?: (lat: number, lng: number) => void;
 }
 
 const OSM_TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
@@ -20,7 +31,7 @@ const OSM_TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 function hasWebGL(): boolean {
   try {
     const canvas = document.createElement('canvas');
-    return Boolean(canvas.getContext('webgl2') ?? canvas.getContext('webgl'));
+    return !!(canvas.getContext('webgl2') ?? canvas.getContext('webgl'));
   } catch {
     return false;
   }
@@ -31,22 +42,38 @@ function hasWebGL(): boolean {
  * (maplibre Marker), popups are rendered by the parent from `selectedId`.
  * In `addMode`, clicking the map drops/moves a pin.
  */
-export default function SpotMap({ spots, selectedId, onSelect, addMode, onMapPick, focus }: Props) {
+const SpotMap = forwardRef<SpotMapHandle, Props>(function SpotMap(
+  { spots, selectedId, onSelect, addMode, onMapPick, focus, discoverPins = [], onDiscoverPin, onMapSelect },
+  ref
+) {
   const [webglOk] = useState(hasWebGL);
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MLMap | null>(null);
   const markersRef = useRef<Map<string, maplibregl.Marker>>(new Map());
+  const discoverMarkersRef = useRef<Map<string, maplibregl.Marker>>(new Map());
   const popupRef = useRef<Popup | null>(null);
   const onSelectRef = useRef(onSelect);
   const onMapPickRef = useRef(onMapPick);
+  const onDiscoverPinRef = useRef(onDiscoverPin);
+  const onMapSelectRef = useRef(onMapSelect);
   const addModeRef = useRef(addMode);
   const spotsRef = useRef(spots);
+
+  useImperativeHandle(ref, () => ({
+    focusPoint(lat, lng, zoom) {
+      const map = mapRef.current;
+      if (!map) return;
+      map.easeTo({ center: [lng, lat], zoom: zoom ?? Math.max(map.getZoom(), 12) });
+    }
+  }));
 
   // Keep latest callbacks/props in refs for the map's event handlers,
   // which are bound once at init.
   useEffect(() => {
     onSelectRef.current = onSelect;
     onMapPickRef.current = onMapPick;
+    onDiscoverPinRef.current = onDiscoverPin;
+    onMapSelectRef.current = onMapSelect;
     addModeRef.current = addMode;
     spotsRef.current = spots;
   });
@@ -77,19 +104,23 @@ export default function SpotMap({ spots, selectedId, onSelect, addMode, onMapPic
     map.on('click', (e) => {
       if (addModeRef.current) {
         onMapPickRef.current(e.lngLat.lat, e.lngLat.lng);
+      } else if (onMapSelectRef.current) {
+        onMapSelectRef.current(e.lngLat.lat, e.lngLat.lng);
       }
     });
     mapRef.current = map;
     const markers = markersRef.current;
+    const discoverMarkers = discoverMarkersRef.current;
     return () => {
       map.remove();
       mapRef.current = null;
       markers.clear();
+      discoverMarkers.clear();
       popupRef.current = null;
     };
   }, [webglOk]);
 
-  // Sync markers with spots.
+  // Sync saved-spot markers with spots.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -118,6 +149,35 @@ export default function SpotMap({ spots, selectedId, onSelect, addMode, onMapPic
       }
     }
   }, [spots]);
+
+  // Sync discover pins (unsaved Nominatim finds).
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const current = discoverMarkersRef.current;
+    const seen = new Set<string>();
+
+    for (const pin of discoverPins) {
+      seen.add(pin.key);
+      if (current.has(pin.key)) continue;
+      const el = document.createElement('button');
+      el.className = `map-marker discover-pin${pin.selected ? ' selected' : ''}`;
+      el.setAttribute('aria-label', pin.label);
+      el.textContent = '✦';
+      const marker = new maplibregl.Marker({ element: el })
+        .setLngLat([pin.lng, pin.lat])
+        .addTo(map);
+      el.addEventListener('click', () => onDiscoverPinRef.current?.(pin.key));
+      current.set(pin.key, marker);
+    }
+
+    for (const [key, marker] of current) {
+      if (!seen.has(key)) {
+        marker.remove();
+        current.delete(key);
+      }
+    }
+  }, [discoverPins]);
 
   // Selection: open popup + center map.
   useEffect(() => {
@@ -176,4 +236,6 @@ export default function SpotMap({ spots, selectedId, onSelect, addMode, onMapPic
   }
 
   return <div className="map-container" ref={containerRef} data-testid="map" />;
-}
+});
+
+export default SpotMap;

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'bun:test';
-import { extractUrl, parseShareTarget, isKnownVideoPlatform, nameFromShareText, quickDraftFrom } from './share';
+import { extractUrl, parseShareTarget, isKnownVideoPlatform, parseYouTubeVideoId, nameFromShareText, quickDraftFrom } from './share';
 
 describe('extractUrl', () => {
   it('extracts a bare URL', () => {
@@ -72,6 +72,21 @@ describe('isKnownVideoPlatform', () => {
     expect(isKnownVideoPlatform('https://example.com/video')).toBe(false);
   });
 });
+describe('parseYouTubeVideoId', () => {
+  it('extracts the id from watch, youtu.be, embed, and shorts URLs', () => {
+    expect(parseYouTubeVideoId('https://www.youtube.com/watch?v=dQw4w9WgXcQ')).toBe('dQw4w9WgXcQ');
+    expect(parseYouTubeVideoId('https://youtu.be/dQw4w9WgXcQ')).toBe('dQw4w9WgXcQ');
+    expect(parseYouTubeVideoId('https://www.youtube.com/embed/dQw4w9WgXcQ')).toBe('dQw4w9WgXcQ');
+    expect(parseYouTubeVideoId('https://www.youtube.com/shorts/dQw4w9WgXcQ')).toBe('dQw4w9WgXcQ');
+  });
+
+  it('returns null for non-YouTube or malformed URLs', () => {
+    expect(parseYouTubeVideoId('https://vimeo.com/12345')).toBeNull();
+    expect(parseYouTubeVideoId('https://youtube.com/watch?v=short')).toBeNull();
+    expect(parseYouTubeVideoId('not a url')).toBeNull();
+  });
+});
+
 describe('nameFromShareText', () => {
   it('strips platform suffixes from share-sheet titles', () => {
     expect(nameFromShareText('Viral ramen - TikTok', null)).toBe('Viral ramen');

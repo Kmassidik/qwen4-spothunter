@@ -12,8 +12,8 @@ export default defineConfig({
         name: 'SpotHunter',
         short_name: 'SpotHunter',
         description: 'Viral food spots on a personal map. Local-first, no account.',
-        theme_color: '#f8fafc',
-        background_color: '#f8fafc',
+        theme_color: '#f7f8f5',
+        background_color: '#f7f8f5',
         display: 'standalone',
         start_url: '/?source=pwa',
         icons: [

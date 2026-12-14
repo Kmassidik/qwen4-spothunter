@@ -59,6 +59,7 @@ export function validateSpot(raw: unknown): Spot | null {
     dish: optionalString(r.dish),
     status,
     triedOn: status === 'tried' ? optionalIsoDate(r.triedOn) : undefined,
+    placeId: optionalString(r.placeId),
     createdAt: createdAt ?? new Date(0).toISOString(),
     updatedAt: updatedAt ?? createdAt ?? new Date(0).toISOString()
   };
@@ -90,6 +91,7 @@ export function validateSpotDraft(draft: SpotInput): { ok: true; spot: Spot } | 
       status: draft.status === 'tried' ? 'tried' : 'wishlist',
       triedOn: draft.status === 'tried' ? optionalIsoDate(draft.triedOn) : undefined,
       favorite: draft.favorite === true,
+      placeId: optionalString(draft.placeId),
       createdAt: optionalIsoDateTime(draft.createdAt) ?? new Date().toISOString(),
       updatedAt: optionalIsoDateTime(draft.updatedAt) ?? new Date().toISOString()
     }

@@ -40,6 +40,15 @@ export function isKnownVideoPlatform(url: string): boolean {
 }
 
 /**
+ * Extract the 11-char video id from a YouTube URL (watch, youtu.be, embed,
+ * shorts). Used by the "YouTube notes" tab; null when not a YouTube video.
+ */
+export function parseYouTubeVideoId(url: string): string | null {
+  const m = /(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([\w-]{11})/.exec(url);
+  return m ? m[1] : null;
+}
+
+/**
  * Derive a default spot name from a share target or pasted text, so quick
  * capture needs zero typing. Strips platform chrome and trailing junk.
  * Falls back to the platform name, then "Saved spot".

@@ -5,9 +5,11 @@ interface Props {
   initial?: Partial<SpotInput>;
   onSave: (draft: SpotInput) => void;
   onCancel: () => void;
+  /** Edit mode: shown alongside Save/Cancel to delete the spot. */
+  onDelete?: () => void;
 }
 
-export default function SpotForm({ initial, onSave, onCancel }: Props) {
+export default function SpotForm({ initial, onSave, onCancel, onDelete }: Props) {
   const [name, setName] = useState(initial?.name ?? '');
   const [address, setAddress] = useState(initial?.address ?? '');
   const [sourceUrl, setSourceUrl] = useState(initial?.sourceUrl ?? '');
@@ -42,6 +44,7 @@ export default function SpotForm({ initial, onSave, onCancel }: Props) {
       dish: dish.trim(),
       lat: latN,
       lng: lngN,
+      placeId: initial?.placeId,
       createdAt: initial?.createdAt,
       updatedAt: initial?.updatedAt
     });
@@ -132,6 +135,11 @@ export default function SpotForm({ initial, onSave, onCancel }: Props) {
       <div className="row">
         <button type="submit" data-testid="spot-save">Save</button>
         <button type="button" onClick={onCancel}>Cancel</button>
+        {onDelete && (
+          <button type="button" className="danger" data-testid="spot-delete" onClick={onDelete}>
+            Delete spot
+          </button>
+        )}
       </div>
     </form>
   );

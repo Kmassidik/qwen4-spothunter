@@ -48,18 +48,19 @@ function renderApp() {
 }
 
 describe('App component flow', () => {
-  it('shows the empty hint on first load', async () => {
+  it('shows the discover empty state on first load', async () => {
     renderApp();
     await waitFor(() => {
-      expect(screen.getByTestId('empty-hint')).toBeTruthy();
+      expect(screen.getByTestId('discover-empty')).toBeTruthy();
     });
   });
 
-  it('adds a spot via the form and it appears in the list', async () => {
+  it('adds a spot via the form and it appears in the Saved tab', async () => {
     renderApp();
-    await waitFor(() => expect(screen.getByTestId('empty-hint')).toBeTruthy());
+    await waitFor(() => expect(screen.getByTestId('discover-empty')).toBeTruthy());
 
-    fireEvent.click(screen.getByText('+ Add spot'));
+    fireEvent.click(screen.getByTestId('tab-saved'));
+    fireEvent.click(screen.getByTestId('add-spot-btn'));
     fireEvent.change(screen.getByTestId('spot-name'), { target: { value: 'Ramen King' } });
     fireEvent.change(screen.getByTestId('spot-address'), { target: { value: 'Shibuya' } });
     fireEvent.change(screen.getByTestId('spot-dish'), { target: { value: '30-cheese ramen' } });
@@ -73,9 +74,10 @@ describe('App component flow', () => {
 
   it('toggles a spot to tried from the list', async () => {
     renderApp();
-    await waitFor(() => expect(screen.getByTestId('empty-hint')).toBeTruthy());
+    await waitFor(() => expect(screen.getByTestId('discover-empty')).toBeTruthy());
 
-    fireEvent.click(screen.getByText('+ Add spot'));
+    fireEvent.click(screen.getByTestId('tab-saved'));
+    fireEvent.click(screen.getByTestId('add-spot-btn'));
     fireEvent.change(screen.getByTestId('spot-name'), { target: { value: 'Tacos El Loco' } });
     fireEvent.click(screen.getByTestId('spot-save'));
     await waitFor(() => expect(within(screen.getByTestId('spot-list')).getByText('Tacos El Loco')).toBeTruthy());
@@ -89,15 +91,17 @@ describe('App component flow', () => {
 
   it('filters the list by status', async () => {
     renderApp();
-    await waitFor(() => expect(screen.getByTestId('empty-hint')).toBeTruthy());
+    await waitFor(() => expect(screen.getByTestId('discover-empty')).toBeTruthy());
+
+    fireEvent.click(screen.getByTestId('tab-saved'));
 
     // Add two spots.
-    fireEvent.click(screen.getByText('+ Add spot'));
+    fireEvent.click(screen.getByTestId('add-spot-btn'));
     fireEvent.change(screen.getByTestId('spot-name'), { target: { value: 'Place A' } });
     fireEvent.click(screen.getByTestId('spot-save'));
     await waitFor(() => expect(within(screen.getByTestId('spot-list')).getByText('Place A')).toBeTruthy());
 
-    fireEvent.click(screen.getByText('+ Add spot'));
+    fireEvent.click(screen.getByTestId('add-spot-btn'));
     fireEvent.change(screen.getByTestId('spot-name'), { target: { value: 'Place B' } });
     fireEvent.click(screen.getByTestId('spot-save'));
     await waitFor(() => expect(within(screen.getByTestId('spot-list')).getByText('Place B')).toBeTruthy());
@@ -124,8 +128,9 @@ describe('App component flow', () => {
         <AppWithMotion dbName={`spothunter-test-${dbCounter}`} />
       </MemoryRouter>
     );
-    // Quick capture saves immediately: the spot appears in the list, no form.
+    // Quick capture saves immediately: the spot appears in the Saved tab, no form.
     await waitFor(() => {
+      fireEvent.click(screen.getByTestId('tab-saved'));
       expect(within(screen.getByTestId('spot-list')).getByText('Viral ramen')).toBeTruthy();
     });
     expect(screen.queryByTestId('spot-form')).toBeNull();
@@ -137,7 +142,7 @@ describe('App component flow', () => {
 
   it('paste-link box saves immediately on Enter (quick capture)', async () => {
     renderApp();
-    await waitFor(() => expect(screen.getByTestId('empty-hint')).toBeTruthy());
+    await waitFor(() => expect(screen.getByTestId('discover-empty')).toBeTruthy());
 
     fireEvent.change(screen.getByTestId('paste-link'), {
       target: { value: 'found this https://www.tiktok.com/@ramenking/video/7422 cool' }
@@ -145,8 +150,36 @@ describe('App component flow', () => {
     fireEvent.keyDown(screen.getByTestId('paste-link'), { key: 'Enter' });
 
     await waitFor(() => {
+      fireEvent.click(screen.getByTestId('tab-saved'));
       expect(within(screen.getByTestId('spot-list')).getByText('tiktok spot')).toBeTruthy();
     });
     expect(screen.queryByTestId('spot-form')).toBeNull();
+  });
+
+  it('adds and removes a YouTube video note', async () => {
+    renderApp();
+    await waitFor(() => expect(screen.getByTestId('discover-empty')).toBeTruthy());
+
+    fireEvent.click(screen.getByTestId('tab-youtube'));
+    fireEvent.change(screen.getByTestId('yt-url'), {
+      target: { value: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' }
+    });
+    fireEvent.change(screen.getByTestId('yt-title'), { target: { value: 'Best ramen in town' } });
+    fireEvent.change(screen.getByTestId('yt-notes'), { target: { value: 'Try the tsukemen' } });
+    fireEvent.click(screen.getByTestId('add-video'));
+
+    await waitFor(() => {
+      expect(within(screen.getByTestId('video-list')).getByText('Best ramen in town')).toBeTruthy();
+    });
+    expect(screen.queryByTestId('yt-error')).toBeNull();
+
+    // Remove it again.
+    const item = screen.getByTestId('video-list').querySelector('[data-testid^="video-"]:not([data-testid="video-list"])');
+    expect(item).not.toBeNull();
+    const removeBtn = (item as HTMLElement).querySelector('button') as HTMLButtonElement;
+    fireEvent.click(removeBtn);
+    await waitFor(() => {
+      expect(screen.getByTestId('video-count').textContent).toBe('0 saved');
+    });
   });
 });
