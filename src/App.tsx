@@ -962,20 +962,8 @@ export default function App({ dbName }: AppProps) {
             </div>
           </aside>
           <section className="maparea" data-testid="maparea">
-            <SpotMap
-              ref={mapRef}
-              spots={spots}
-              selectedId={selectedId}
-              onSelect={selectSpot}
-              addMode={addMode === 'map-pick'}
-              onMapPick={handleMapPick}
-              focus={selected}
-              discoverPins={discoverPins}
-              onDiscoverPin={handleDiscoverPin}
-              onMapSelect={handleMapSelect}
-              userPosition={userLocation}
-            />
-
+            {/* Map controls live OUTSIDE the map canvas, in a toolbar strip
+                above it, so they never float over / cover the map. */}
             <div className="maptop">
               <span className="maplabel" data-testid="map-status">
                 {discoverLoading ? '⌖ Finding food nearby…' : '⌖ SpotHunter · OpenStreetMap'}
@@ -991,6 +979,22 @@ export default function App({ dbName }: AppProps) {
                   ＋ Add spot
                 </button>
               </div>
+            </div>
+
+            <div className="mapcanvas">
+              <SpotMap
+                ref={mapRef}
+                spots={spots}
+                selectedId={selectedId}
+                onSelect={selectSpot}
+                addMode={addMode === 'map-pick'}
+                onMapPick={handleMapPick}
+                focus={selected}
+                discoverPins={discoverPins}
+                onDiscoverPin={handleDiscoverPin}
+                onMapSelect={handleMapSelect}
+                userPosition={userLocation}
+              />
             </div>
 
             <div className="mapbottom">

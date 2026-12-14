@@ -747,11 +747,20 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
 
 .maparea {
   position: relative;
+  display: flex;
+  flex-direction: column;
   border-radius: 18px;
   overflow: hidden;
   border: 1px solid var(--border);
   box-shadow: var(--shadow-md);
   min-height: 700px;
+}
+
+/* The map canvas fills the space left by the toolbar strip above it. */
+.maparea .mapcanvas {
+  position: relative;
+  flex: 1;
+  min-height: 0;
 }
 
 .maparea .map-container {
@@ -769,85 +778,58 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
   background: var(--panel-alt);
 }
 
+/* Toolbar strip OUTSIDE the map canvas: label + controls in one row. */
 .maptop {
-  position: absolute;
-  z-index: 500;
-  top: 14px;
-  left: 14px;
-  right: 14px;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px;
-  pointer-events: none;
+  padding: 10px 12px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
 }
 
-.maptop > * { pointer-events: auto; }
-
 .maplabel {
-  background: color-mix(in srgb, var(--panel) 88%, transparent);
-  backdrop-filter: blur(8px);
+  background: var(--soft);
   border: 1px solid var(--border);
   border-radius: 11px;
   padding: 8px 12px;
   font-size: 11px;
   font-weight: 750;
   color: var(--text);
-  box-shadow: var(--shadow-sm);
 }
 
 .mapactions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 
-/* Keep the top control row from colliding with the map label on narrow maps. */
+/* Keep the control row from colliding with the label on narrow maps. */
 .maptop .maplabel { flex-shrink: 1; min-width: 0; }
 
 .mapactions .btn {
-  background: color-mix(in srgb, var(--panel) 92%, transparent);
-  backdrop-filter: blur(8px);
-  box-shadow: var(--shadow-sm);
+  background: var(--panel);
 }
 
-/* Drop-pin active state (now lives in the top bar). */
+/* Drop-pin active state. */
 .mapactions .btn[aria-pressed='true'] {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--accent-on);
 }
 
+/* Attribution strip below the map canvas (outside it). */
 .mapbottom {
-  position: absolute;
-  z-index: 500;
-  bottom: 16px;
-  left: 16px;
-  right: 16px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 8px;
-  pointer-events: none;
-}
-
-.mapbottom > * { pointer-events: auto; }
-
-.mapbottom .btn {
-  background: color-mix(in srgb, var(--panel) 92%, transparent);
-  backdrop-filter: blur(8px);
-  box-shadow: var(--shadow-sm);
-}
-
-.mapbottom .btn[aria-pressed='true'] {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-on);
+  padding: 6px 12px;
+  background: var(--panel);
+  border-top: 1px solid var(--border);
 }
 
 .mapbottom .hint {
   font-size: 10px;
   color: var(--muted);
-  background: color-mix(in srgb, var(--panel) 80%, transparent);
-  border-radius: 8px;
-  padding: 4px 8px;
 }
 
 /* WCAG 2.5.8: bump MapLibre's built-in zoom/navigation controls to a
@@ -927,9 +909,10 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
 
 /* Detail card floating over the map (prototype .detail). */
 .detail {
+  /* Anchored to .maparea; offset clears the bottom attribution strip. */
   position: absolute;
   z-index: 600;
-  bottom: 65px;
+  bottom: 44px;
   left: 16px;
   width: min(370px, calc(100% - 32px));
   background: var(--panel);
@@ -956,11 +939,10 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
 .detail .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 
 .toast {
-  /* Lives inside .maparea (position: relative), centered horizontally and
-     sitting above the detail card / bottom hint, so it never covers a
-     clickable control (all map controls now live in the top bar). */
+  /* Anchored to .maparea; offset clears the bottom attribution strip so it
+     never covers a control. */
   position: absolute;
-  bottom: 64px;
+  bottom: 44px;
   left: 50%;
   transform: translate(-50%, 12px);
   max-width: calc(100% - 32px);
