@@ -39,6 +39,7 @@ export default function App({ dbName }: AppProps) {
     return share;
   });
   const [storageError, setStorageError] = useState<string | null>(null);
+  const [online, setOnline] = useState<boolean>(typeof navigator !== 'undefined' ? navigator.onLine : true);
   const [spots, setSpots] = useState<Spot[]>([]);
   const [videos, setVideos] = useState<VideoNote[]>([]);
   const [tab, setTab] = useState<Tab>('discover');
@@ -64,9 +65,22 @@ export default function App({ dbName }: AppProps) {
   const [manualLat, setManualLat] = useState('');
   const [manualLng, setManualLng] = useState('');
   const [manualError, setManualError] = useState<string | null>(null);
+  const [quickOpen, setQuickOpen] = useState(false);
   const toastTimer = useRef<number | undefined>(undefined);
   const quickRef = useRef<HTMLInputElement>(null);
   const mapRef = useRef<SpotMapHandle>(null);
+
+  // Track connectivity so the UI can say "offline" instead of blaming the
+  // network on every failed request.
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine);
+    window.addEventListener('online', update);
+    window.addEventListener('offline', update);
+    return () => {
+      window.removeEventListener('online', update);
+      window.removeEventListener('offline', update);
+    };
+  }, []);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -176,8 +190,13 @@ export default function App({ dbName }: AppProps) {
             : `No food places found ${label}.`
         );
       } catch (err) {
-        setDiscoverError(err instanceof Error ? err.message : 'Nearby search failed.');
-        showToast('Could not reach food search. Check your connection.');
+        const msg = err instanceof Error ? err.message : 'Nearby search failed.';
+        setDiscoverError(msg);
+        showToast(
+          navigator.onLine
+            ? 'Could not reach food search. Check your connection.'
+            : 'You are offline — connect to search for food nearby.'
+        );
       } finally {
         setDiscoverLoading(false);
       }
@@ -186,9 +205,10 @@ export default function App({ dbName }: AppProps) {
   );
 
   /**
-   * Manual "my location": type coordinates, then discover around them.
+   * Manual "my location": type coordinates and show that position on the map.
    * The browser geolocation API is blocked on http:// non-localhost origins,
-   * so this is the reliable fallback.
+   * so this is the reliable fallback. Discovering food nearby is a separate,
+   * explicit action (Discover tab / search), never automatic.
    */
   const handleManualLocation = useCallback(() => {
     const lat = Number(manualLat);
@@ -201,11 +221,30 @@ export default function App({ dbName }: AppProps) {
     setManualError(null);
     setManualOpen(false);
     setUserLocation(origin);
-    setSortMode('distance');
-    void runDiscover(origin);
-  }, [manualLat, manualLng, runDiscover]);
+    mapRef.current?.focusPoint(origin.lat, origin.lng, 14);
+  }, [manualLat, manualLng]);
 
+  /** "My location": center the map on the user's saved position (blue dot). */
+  const handleShowMyLocation = useCallback(() => {
+    if (!userLocation) return;
+    mapRef.current?.focusPoint(userLocation.lat, userLocation.lng, 14);
+  }, [userLocation]);
+
+  /** Locate: show the user's own position on the map — nothing else. */
   const handleGeolocate = useCallback(() => {
+    setGeoError(null);
+    if (!('geolocation' in navigator)) {
+      setGeoError('Geolocation is not supported by this browser.');
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => setUserLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+      (err) => setGeoError(err.message || 'Could not get your location.')
+    );
+  }, []);
+
+  /** "Find food near me": locate, then discover around that position. */
+  const handleFindNearMe = useCallback(() => {
     setGeoError(null);
     if (!('geolocation' in navigator)) {
       setGeoError('Geolocation is not supported by this browser.');
@@ -215,8 +254,7 @@ export default function App({ dbName }: AppProps) {
       (pos) => {
         const origin = { lat: pos.coords.latitude, lng: pos.coords.longitude };
         setUserLocation(origin);
-        setSortMode('distance');
-        void runDiscover(origin);
+        void runDiscover(origin, { radiusM: 1500 });
       },
       (err) => setGeoError(err.message || 'Could not get your location.')
     );
@@ -535,8 +573,20 @@ export default function App({ dbName }: AppProps) {
       void runDiscover(userLocation, { radiusM: 1500 });
       return;
     }
-    handleGeolocate();
-  }, [userLocation, runDiscover, handleGeolocate]);
+    // No position yet: locate first, then discover around it.
+    if (!('geolocation' in navigator)) {
+      setGeoError('Geolocation is not supported by this browser.');
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const origin = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        setUserLocation(origin);
+        void runDiscover(origin, { radiusM: 1500 });
+      },
+      (err) => setGeoError(err.message || 'Could not get your location.')
+    );
+  }, [userLocation, runDiscover]);
 
   const handleOpenAddSpot = useCallback(() => {
     setEditing(null);
@@ -545,7 +595,7 @@ export default function App({ dbName }: AppProps) {
   }, []);
 
   const locationLabel = userLocation
-    ? `Exploring around ${userLocation.lat.toFixed(3)}, ${userLocation.lng.toFixed(3)}`
+    ? `Your position: ${userLocation.lat.toFixed(4)}, ${userLocation.lng.toFixed(4)}`
     : 'Explore places around you.';
 
   useSeo({
@@ -582,25 +632,40 @@ export default function App({ dbName }: AppProps) {
           <button type="button" className="btn primary" data-testid="search-btn" onClick={() => void handleSearch()} disabled={searching}>
             {searching ? '…' : 'Search ↗'}
           </button>
-          <button
-            type="button"
-            className="btn locate-btn"
-            aria-label="Use my location"
-            title="Show my position and find food around me"
-            data-testid="locate-btn"
-            onClick={handleGeolocate}
-          >
-            ◎ My location
-          </button>
+          {userLocation ? (
+            <button
+              type="button"
+              className="btn locate-btn"
+              aria-label="Center the map on my position"
+              title="Center the map on your position"
+              data-testid="locate-btn"
+              onClick={handleShowMyLocation}
+            >
+              ◎ My location
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn locate-btn"
+              aria-label="Use my location"
+              title="Show your position on the map"
+              data-testid="locate-btn"
+              onClick={handleGeolocate}
+            >
+              ◎ My location
+            </button>
+          )}
           <div className="manual-loc">
             <button
               type="button"
               className="btn"
               data-testid="manual-loc-btn"
               aria-expanded={manualOpen}
+              aria-label="Set location manually"
+              title="Set your location by coordinates"
               onClick={() => setManualOpen((v) => !v)}
             >
-              📍 Set location
+              📍
             </button>
             {manualOpen && (
               <div className="manual-pop panel" data-testid="manual-loc-pop">
@@ -645,31 +710,40 @@ export default function App({ dbName }: AppProps) {
         </div>
 
         <div className="topbar-actions">
+          {/* One-tap capture: one icon button. The paste box stays hidden
+              until the icon is tapped (navbar stays slim). */}
           <button
             type="button"
-            className="btn ghost"
+            className={`btn icon ${quickOpen ? 'active' : ''}`}
             id="paste-capture-btn"
             data-testid="paste-capture"
             title="Quick capture a pasted video link"
-            onClick={() => quickRef.current?.focus()}
-          >
-            ⚡ Quick capture
-          </button>
-          <input
-            ref={quickRef}
-            type="text"
-            id="paste-link"
-            data-testid="paste-link"
-            className="search-input"
-            placeholder="Paste TikTok / YouTube / Reels link"
-            aria-label="Paste a video link to capture"
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') handlePasteLink((e.target as HTMLInputElement).value);
+            aria-label="Quick capture a pasted video link"
+            aria-expanded={quickOpen}
+            onClick={() => {
+              setQuickOpen((v) => !v);
+              if (!quickOpen) window.setTimeout(() => quickRef.current?.focus(), 0);
             }}
-          />
+          >
+            ⚡
+          </button>
+          {quickOpen && (
+            <input
+              ref={quickRef}
+              type="text"
+              id="paste-link"
+              data-testid="paste-link"
+              className="search-input"
+              placeholder="Paste TikTok / YouTube / Reels link"
+              aria-label="Paste a video link to capture"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') handlePasteLink((e.target as HTMLInputElement).value);
+              }}
+            />
+          )}
           <button
             type="button"
-            className="btn"
+            className="btn icon"
             title="Capture from clipboard"
             aria-label="Capture from clipboard"
             onClick={handleClipboardCapture}
@@ -682,6 +756,12 @@ export default function App({ dbName }: AppProps) {
       {storageError && (
         <div className="banner error" role="alert" data-testid="storage-error">
           {storageError}
+        </div>
+      )}
+      {!online && (
+        <div className="banner warn" role="status" data-testid="offline-banner">
+          📴 You are offline. Saved spots and notes still work; map tiles and food
+          search need a connection.
         </div>
       )}
       {geoError && (
@@ -751,7 +831,7 @@ export default function App({ dbName }: AppProps) {
                   onSort={setDiscoverSort}
                   onSelect={selectEntry}
                   onSave={(entry) => void saveEntry(entry)}
-                  onStartExplore={handleGeolocate}
+                  onStartExplore={handleFindNearMe}
                 />
               )}
               {tab === 'saved' && (

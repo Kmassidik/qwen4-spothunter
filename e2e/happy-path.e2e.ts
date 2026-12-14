@@ -49,7 +49,8 @@ test('paste-link quick-captures a spot on Enter (one tap)', async ({ page }) => 
   await page.goto('/app');
   await expect(page.getByTestId('discover-empty')).toBeVisible();
 
-  // Paste a link with surrounding text into the quick-capture box, hit Enter.
+  // Open the ⚡ capture toggle, paste a link with surrounding text, hit Enter.
+  await page.getByTestId('paste-capture').click();
   await page.getByTestId('paste-link').fill('found this https://www.tiktok.com/@ramenking/video/7422 cool');
   await page.getByTestId('paste-link').press('Enter');
 
