@@ -42,7 +42,9 @@ describe('formatDistance', () => {
   });
 });
 describe('mapsDirectionsUrl', () => {
-  it('builds an OSM directions link', () => {
-    expect(mapsDirectionsUrl(52.52, 13.4)).toBe('https://www.openstreetmap.org/directions?to=52.52,13.4');
+  it('builds a Google Maps directions link', () => {
+    expect(mapsDirectionsUrl(52.52, 13.4)).toBe(
+      'https://www.google.com/maps/dir/?api=1&destination=52.52,13.4'
+    );
   });
 });

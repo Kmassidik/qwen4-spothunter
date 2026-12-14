@@ -18,9 +18,9 @@ export function formatDistance(km: number): string {
 }
 
 /**
- * Open-street-map directions link for a coordinate (works on phone + desktop,
+ * Google Maps directions link for a coordinate (works on phone + desktop,
  * no API key). One-tap "go there" from any spot card.
  */
 export function mapsDirectionsUrl(lat: number, lng: number): string {
-  return `https://www.openstreetmap.org/directions?to=${lat},${lng}`;
+  return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
 }
