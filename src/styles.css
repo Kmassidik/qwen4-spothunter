@@ -103,7 +103,7 @@ body {
 }
 
 .app {
-  max-width: 960px;
+  max-width: 1440px;
   margin: 0 auto;
   padding: 0 var(--space-3) var(--space-5);
   display: flex;
@@ -136,27 +136,109 @@ body {
   background: linear-gradient(90deg, var(--accent), var(--accent-2));
 }
 
-.viewswitch { display: flex; gap: var(--space-1); }
+/* One-tap capture lives in the topbar: primary button + paste box. */
+.topbar-actions { flex: 1; justify-content: flex-end; }
 
-.viewswitch button {
-  padding: var(--space-2) 14px;
-  border: 2px solid var(--hard-edge);
-  background: var(--panel);
-  border-radius: var(--radius-md);
-  cursor: pointer;
+.topbar-actions input {
+  flex: 1;
+  max-width: 340px;
+  min-width: 160px;
+}
+
+@media (max-width: 640px) {
+  .topbar { flex-wrap: wrap; }
+  .topbar-actions { width: 100%; }
+  .topbar-actions input { max-width: none; }
+}
+
+/* Map-first workspace: list rail left, map hero right. */
+.workspace {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(300px, 380px) 1fr;
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.rail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-height: calc(100dvh - 190px);
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.rail .panel { padding: var(--space-3); }
+
+.map-hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - 190px);
+}
+
+.map-hero .map-container {
+  flex: 1;
+  min-height: calc(100dvh - 190px);
+  height: auto;
+}
+
+/* Floating capture button on the map. */
+.map-fab {
+  position: absolute;
+  right: var(--space-4);
+  bottom: var(--space-4);
+  z-index: 10;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  font-size: 1.5rem;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  box-shadow: 3px 3px 0 var(--hard-edge);
+  animation: glow-pulse 2.4s ease-in-out infinite;
+}
+
+.map-fab:hover { transform: translate(-2px, -2px) scale(1.05); box-shadow: 5px 5px 0 var(--hard-edge); animation: none; }
+
+/* Floating action bar over the map (pin drop, place pin, maps). */
+.map-actions {
+  position: absolute;
+  left: var(--space-4);
+  bottom: var(--space-4);
+  z-index: 10;
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  max-width: 70%;
+}
+
+.map-actions button {
   box-shadow: 2px 2px 0 var(--hard-edge);
-  transition: background var(--transition-fast), border-color var(--transition-fast), transform var(--transition-fast), box-shadow var(--transition-fast);
+  background: var(--panel);
 }
 
-.viewswitch button:hover { border-color: var(--accent); transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--hard-edge); }
-
-.viewswitch button.active {
-  background: var(--accent);
-  border-color: var(--hard-edge);
-  color: var(--accent-on);
+/* Selected-spot detail card floating over the map. */
+.popup-card {
+  position: absolute;
+  top: var(--space-4);
+  left: var(--space-4);
+  right: auto;
+  z-index: 10;
+  max-width: 320px;
+  margin-top: 0;
+  border: 2px solid var(--hard-edge);
+  border-radius: var(--radius-lg);
+  padding: var(--space-3);
+  background: var(--panel);
+  box-shadow: 3px 3px 0 var(--hard-edge);
+  animation: pop-in 200ms var(--spring) backwards;
 }
 
-.content { flex: 1; }
+.popup-card h3 { margin: 0 0 6px; }
+.popup-card p { margin: 4px 0; }
 
 .panel {
   background: var(--panel);
@@ -218,40 +300,6 @@ button.active { background: var(--accent); color: var(--accent-on); border-color
 button.danger { color: var(--danger); }
 button.danger:hover { border-color: var(--danger); color: var(--danger); }
 
-/* One-tap quick capture: the primary flow. Big button, paste box, no form.
-   Neo-brutalist hero card + magicui glow pulse on the CTA. */
-.quick-capture {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin-bottom: var(--space-3);
-  padding: var(--space-3);
-  border: 2px solid var(--hard-edge);
-  border-radius: var(--radius-xl);
-  background: var(--panel-alt);
-  box-shadow: 4px 4px 0 var(--hard-edge);
-  animation: rise-in 300ms ease backwards;
-}
-
-.quick-capture .muted { margin: 0; }
-
-button.big {
-  font-size: 1.05rem;
-  font-weight: 700;
-  padding: 14px 16px;
-  width: 100%;
-  border-radius: var(--radius-lg);
-  border-width: 2px;
-  box-shadow: 3px 3px 0 var(--hard-edge);
-  animation: glow-pulse 2.4s ease-in-out infinite;
-}
-
-button.big:hover {
-  transform: translate(-2px, -2px);
-  box-shadow: 5px 5px 0 var(--hard-edge);
-  animation: none;
-}
-
 button.primary {
   background: var(--accent);
   color: var(--accent-on);
@@ -259,8 +307,6 @@ button.primary {
 }
 
 button.primary:hover { filter: brightness(1.06); }
-
-.quick-capture input { width: 100%; }
 
 input, textarea, select {
   font: inherit;
@@ -409,14 +455,18 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
 .banner.error { background: var(--danger-soft); color: var(--danger); }
 .banner.warn { background: var(--warn-soft); color: var(--accent-2); }
 
-.map-panel { padding: var(--space-3); }
-
 .map-container {
   height: min(60dvh, 480px);
   border-radius: var(--radius-lg);
   overflow: hidden;
   border: 2px solid var(--hard-edge);
   box-shadow: 3px 3px 0 var(--hard-edge);
+}
+
+.map-no-webgl {
+  display: grid;
+  place-items: center;
+  background: var(--panel-alt);
 }
 
 .map-marker {
@@ -443,19 +493,6 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
 
 .map-popup { font-size: var(--text-sm); }
 
-.popup-card {
-  margin-top: var(--space-3);
-  border: 2px solid var(--hard-edge);
-  border-radius: var(--radius-lg);
-  padding: var(--space-3);
-  background: var(--panel-alt);
-  box-shadow: 3px 3px 0 var(--hard-edge);
-  animation: pop-in 200ms var(--spring) backwards;
-}
-
-.popup-card h3 { margin: 0 0 6px; }
-.popup-card p { margin: 4px 0; }
-
 .toast {
   position: fixed;
   bottom: var(--space-4);
@@ -475,9 +512,16 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
 
 .footer { color: var(--muted); font-size: 0.78rem; text-align: center; padding-top: var(--space-4); }
 
+@media (max-width: 900px) {
+  .workspace { grid-template-columns: 1fr; }
+  .rail { max-height: none; overflow: visible; }
+  .map-hero { min-height: 60dvh; order: -1; }
+  .map-hero .map-container { min-height: 60dvh; }
+  .popup-card { max-width: min(320px, calc(100% - 2 * var(--space-4))); }
+}
+
 @media (max-width: 640px) {
   .toolbar button { flex: 1 1 auto; }
-  .map-container { height: 55dvh; }
 }
 
 /* ============================================================

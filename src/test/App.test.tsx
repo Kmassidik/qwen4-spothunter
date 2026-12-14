@@ -66,9 +66,9 @@ describe('App component flow', () => {
     fireEvent.click(screen.getByTestId('spot-save'));
 
     await waitFor(() => {
-      expect(screen.getByText('Ramen King')).toBeTruthy();
+      expect(within(screen.getByTestId('spot-list')).getByText('Ramen King')).toBeTruthy();
     });
-    expect(screen.getByText('wishlist')).toBeTruthy();
+    expect(within(screen.getByTestId('spot-list')).getByText('wishlist')).toBeTruthy();
   });
 
   it('toggles a spot to tried from the list', async () => {
@@ -78,7 +78,7 @@ describe('App component flow', () => {
     fireEvent.click(screen.getByText('+ Add spot'));
     fireEvent.change(screen.getByTestId('spot-name'), { target: { value: 'Tacos El Loco' } });
     fireEvent.click(screen.getByTestId('spot-save'));
-    await waitFor(() => expect(screen.getByText('Tacos El Loco')).toBeTruthy());
+    await waitFor(() => expect(within(screen.getByTestId('spot-list')).getByText('Tacos El Loco')).toBeTruthy());
 
     fireEvent.click(screen.getByText('Mark tried'));
 
@@ -95,12 +95,12 @@ describe('App component flow', () => {
     fireEvent.click(screen.getByText('+ Add spot'));
     fireEvent.change(screen.getByTestId('spot-name'), { target: { value: 'Place A' } });
     fireEvent.click(screen.getByTestId('spot-save'));
-    await waitFor(() => expect(screen.getByText('Place A')).toBeTruthy());
+    await waitFor(() => expect(within(screen.getByTestId('spot-list')).getByText('Place A')).toBeTruthy());
 
     fireEvent.click(screen.getByText('+ Add spot'));
     fireEvent.change(screen.getByTestId('spot-name'), { target: { value: 'Place B' } });
     fireEvent.click(screen.getByTestId('spot-save'));
-    await waitFor(() => expect(screen.getByText('Place B')).toBeTruthy());
+    await waitFor(() => expect(within(screen.getByTestId('spot-list')).getByText('Place B')).toBeTruthy());
 
     // Mark B tried, then filter to wishlist only.
     const items = screen.getAllByTestId('spot-item');
@@ -110,9 +110,9 @@ describe('App component flow', () => {
 
     fireEvent.change(screen.getByTestId('status-filter'), { target: { value: 'wishlist' } });
     await waitFor(() => {
-      expect(screen.getByText('Place A')).toBeTruthy();
+      expect(within(screen.getByTestId('spot-list')).getByText('Place A')).toBeTruthy();
     });
-    expect(screen.queryByText('Place B')).toBeNull();
+    expect(within(screen.getByTestId('spot-list')).queryByText('Place B')).toBeNull();
   });
 
   it('one-tap captures from a share-target URL (no form)', async () => {
@@ -126,7 +126,7 @@ describe('App component flow', () => {
     );
     // Quick capture saves immediately: the spot appears in the list, no form.
     await waitFor(() => {
-      expect(screen.getByText('Viral ramen')).toBeTruthy();
+      expect(within(screen.getByTestId('spot-list')).getByText('Viral ramen')).toBeTruthy();
     });
     expect(screen.queryByTestId('spot-form')).toBeNull();
     // The toast confirms the capture.
@@ -145,7 +145,7 @@ describe('App component flow', () => {
     fireEvent.keyDown(screen.getByTestId('paste-link'), { key: 'Enter' });
 
     await waitFor(() => {
-      expect(screen.getByText('tiktok spot')).toBeTruthy();
+      expect(within(screen.getByTestId('spot-list')).getByText('tiktok spot')).toBeTruthy();
     });
     expect(screen.queryByTestId('spot-form')).toBeNull();
   });

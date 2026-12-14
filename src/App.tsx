@@ -12,7 +12,6 @@ import SpotForm from './components/SpotForm';
 import SpotList from './components/SpotList';
 import SpotMap from './components/SpotMap';
 
-type View = 'list' | 'map';
 type AddMode = 'none' | 'form' | 'map-pick';
 
 interface UserLocation {
@@ -38,7 +37,6 @@ export default function App({ dbName }: AppProps) {
   });
   const [storageError, setStorageError] = useState<string | null>(null);
   const [spots, setSpots] = useState<Spot[]>([]);
-  const [view, setView] = useState<View>('list');
   const [filter, setFilter] = useState<StatusFilter>('all');
   const [sortMode, setSortMode] = useState<SortMode>('newest');
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -177,7 +175,6 @@ export default function App({ dbName }: AppProps) {
       }
       setPendingDraft((prev) => ({ ...(prev ?? { name: '' }), lat, lng }));
       setAddMode('form');
-      setView('list');
     },
     [selectedId, spots, store, refresh, showToast]
   );
@@ -293,23 +290,31 @@ export default function App({ dbName }: AppProps) {
         <Link to="/" className="topbar-logo" aria-label="SpotHunter home">
           <span aria-hidden="true">◉</span> SpotHunter
         </Link>
-        <div className="row">
-          <nav className="viewswitch" aria-label="View">
+        <div className="row topbar-actions">
           <button
             type="button"
-            className={view === 'list' ? 'active' : ''}
-            onClick={() => setView('list')}
+            id="paste-capture-btn"
+            className="primary"
+            onClick={() => void handleClipboardCapture()}
+            data-testid="paste-capture"
+            title="Copy a TikTok / YouTube / Reels link, tap once — the spot is saved."
           >
-            List
+            ⚡ Capture
           </button>
-          <button
-            type="button"
-            className={view === 'map' ? 'active' : ''}
-            onClick={() => setView('map')}
-          >
-            Map
-          </button>
-          </nav>
+          <input
+            ref={quickRef}
+            id="paste-link"
+            type="text"
+            placeholder="…or paste a link and hit Enter"
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                const el = e.target as HTMLInputElement;
+                handlePasteLink(el.value);
+                el.value = '';
+              }
+            }}
+            data-testid="paste-link"
+          />
         </div>
       </header>
 
@@ -332,9 +337,9 @@ export default function App({ dbName }: AppProps) {
           </section>
         </main>
       ) : (
-      <main className="content">
-        {view === 'list' ? (
-          <section className="panel" aria-label="Spots">
+      <main className="workspace">
+        <aside className="rail" aria-label="Spots">
+          <section className="panel">
             <div className="toolbar">
               <button type="button" id="add-spot-btn" onClick={() => { setEditing(null); setAddMode('form'); }}>
                 + Add spot
@@ -359,36 +364,6 @@ export default function App({ dbName }: AppProps) {
                   if (f) void handleImportFile(f);
                   e.target.value = '';
                 }}
-              />
-            </div>
-
-            <div className="quick-capture" data-testid="quick-capture">
-              <button
-                type="button"
-                id="paste-capture-btn"
-                className="primary big"
-                onClick={() => void handleClipboardCapture()}
-                data-testid="paste-capture"
-              >
-                ⚡ Capture from clipboard
-              </button>
-              <p className="muted small">
-                Copy a TikTok / YouTube / Reels link, tap once — the spot is saved.
-                No forms, no typing.
-              </p>
-              <input
-                ref={quickRef}
-                id="paste-link"
-                type="text"
-                placeholder="…or paste a link here and hit Enter"
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    const el = e.target as HTMLInputElement;
-                    handlePasteLink(el.value);
-                    el.value = '';
-                  }
-                }}
-                data-testid="paste-link"
               />
             </div>
 
@@ -445,83 +420,82 @@ export default function App({ dbName }: AppProps) {
               emptyHint={spots.length === 0 ? 'No spots yet. Capture a video link above — one tap, no forms.' : 'No spots match this filter.'}
             />
           </section>
-        ) : (
-          <section className="panel map-panel" aria-label="Map">
-            <div className="toolbar">
+        </aside>
+
+        <section className="map-hero" aria-label="Map">
+          <SpotMap
+            spots={pinned}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+            addMode={addMode === 'map-pick'}
+            onMapPick={handleMapPick}
+            focus={selected}
+          />
+          <div className="map-actions">
+            <button
+              type="button"
+              id="add-mode-btn"
+              className={addMode === 'map-pick' ? 'active' : ''}
+              onClick={() => setAddMode(addMode === 'map-pick' ? 'none' : 'map-pick')}
+            >
+              {addMode === 'map-pick' ? 'Cancel pin drop' : '📍 Drop a pin'}
+            </button>
+            {selected && !hasPin(selected) && addMode !== 'map-pick' && (
               <button
                 type="button"
-                id="add-mode-btn"
-                className={addMode === 'map-pick' ? 'active' : ''}
-                onClick={() => setAddMode(addMode === 'map-pick' ? 'none' : 'map-pick')}
+                id="place-pin-btn"
+                onClick={() => setAddMode('map-pick')}
               >
-                {addMode === 'map-pick' ? 'Cancel pin drop' : 'Drop a pin'}
+                Pin “{selected.name}”
               </button>
-              {selected && !hasPin(selected) && addMode !== 'map-pick' && (
-                <button
-                  type="button"
-                  id="place-pin-btn"
-                  onClick={() => setAddMode('map-pick')}
-                >
-                  📍 Place pin for “{selected.name}”
-                </button>
-              )}
-              {selected && hasPin(selected) && (
-                <button type="button" onClick={() => handleOpenMaps(selected)}>
-                  Maps
-                </button>
-              )}
-              {selected && (
-                <button type="button" onClick={() => { setEditing(selected); setSelectedId(null); setView('list'); }}>
-                  Edit “{selected.name}”
-                </button>
-              )}
-            </div>
-            <SpotMap
-              spots={pinned}
-              selectedId={selectedId}
-              onSelect={setSelectedId}
-              addMode={addMode === 'map-pick'}
-              onMapPick={handleMapPick}
-              focus={selected}
-            />
-            {selected && (
-              <div className="popup-card" data-testid="marker-popup">
-                <h3>{selected.name}</h3>
-                {selected.address && <p className="muted">{selected.address}</p>}
-                {selected.dish && <p>Dish: {selected.dish}</p>}
-                {selected.note && <p>{selected.note}</p>}
-                {selected.sourceUrl && (
-                  <p>
-                    <a href={selected.sourceUrl} target="_blank" rel="noreferrer">
-                      Source video
-                    </a>
-                  </p>
-                )}
-                <p className="muted">
-                  {selected.status === 'tried'
-                    ? `Tried${selected.triedOn ? ` on ${selected.triedOn}` : ''}`
-                    : 'Wishlist'}
-                </p>
-                {!hasPin(selected) && (
-                  <p className="muted small" data-testid="popup-nopin">
-                    No pin yet — tap “Place pin” then tap the map.
-                  </p>
-                )}
-                <div className="row">
-                  {hasPin(selected) && (
-                    <button type="button" onClick={() => handleOpenMaps(selected)}>
-                      Maps
-                    </button>
-                  )}
-                  <button type="button" onClick={() => void handleToggleStatus(selected.id)}>
-                    Mark {selected.status === 'tried' ? 'wishlist' : 'tried'}
-                  </button>
-                  <button type="button" onClick={() => setSelectedId(null)}>Close</button>
-                </div>
-              </div>
             )}
-          </section>
-        )}
+          </div>
+          <button
+            type="button"
+            className="map-fab"
+            aria-label="Capture a spot"
+            title="Capture a spot from your clipboard"
+            onClick={() => void handleClipboardCapture()}
+          >
+            ⚡
+          </button>
+          {selected && (
+            <div className="popup-card" data-testid="marker-popup">
+              <h3>{selected.name}</h3>
+              {selected.address && <p className="muted">{selected.address}</p>}
+              {selected.dish && <p>Dish: {selected.dish}</p>}
+              {selected.note && <p>{selected.note}</p>}
+              {selected.sourceUrl && (
+                <p>
+                  <a href={selected.sourceUrl} target="_blank" rel="noreferrer">
+                    Source video
+                  </a>
+                </p>
+              )}
+              <p className="muted">
+                {selected.status === 'tried'
+                  ? `Tried${selected.triedOn ? ` on ${selected.triedOn}` : ''}`
+                  : 'Wishlist'}
+              </p>
+              {!hasPin(selected) && (
+                <p className="muted small" data-testid="popup-nopin">
+                  No pin yet — tap “Drop a pin” then tap the map.
+                </p>
+              )}
+              <div className="row">
+                {hasPin(selected) && (
+                  <button type="button" onClick={() => handleOpenMaps(selected)}>
+                    Maps
+                  </button>
+                )}
+                <button type="button" onClick={() => void handleToggleStatus(selected.id)}>
+                  Mark {selected.status === 'tried' ? 'wishlist' : 'tried'}
+                </button>
+                <button type="button" onClick={() => setSelectedId(null)}>Close</button>
+              </div>
+            </div>
+          )}
+        </section>
       </main>
       )}
 

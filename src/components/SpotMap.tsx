@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import maplibregl, { type Map as MLMap, type Popup } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { Spot } from '../core/types';
@@ -16,12 +16,23 @@ interface Props {
 
 const OSM_TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 
+/** WebGL availability check (happy-dom/jsdom test envs lack it). */
+function hasWebGL(): boolean {
+  try {
+    const canvas = document.createElement('canvas');
+    return Boolean(canvas.getContext('webgl2') ?? canvas.getContext('webgl'));
+  } catch {
+    return false;
+  }
+}
+
 /**
  * MapLibre GL map with OSM raster tiles. Markers are plain DOM elements
  * (maplibre Marker), popups are rendered by the parent from `selectedId`.
  * In `addMode`, clicking the map drops/moves a pin.
  */
 export default function SpotMap({ spots, selectedId, onSelect, addMode, onMapPick, focus }: Props) {
+  const [webglOk] = useState(hasWebGL);
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MLMap | null>(null);
   const markersRef = useRef<Map<string, maplibregl.Marker>>(new Map());
@@ -42,6 +53,7 @@ export default function SpotMap({ spots, selectedId, onSelect, addMode, onMapPic
 
   // Init map once.
   useEffect(() => {
+    if (!webglOk) return;
     const el = containerRef.current;
     if (!el) return;
     const map = new maplibregl.Map({
@@ -75,7 +87,7 @@ export default function SpotMap({ spots, selectedId, onSelect, addMode, onMapPic
       markers.clear();
       popupRef.current = null;
     };
-  }, []);
+  }, [webglOk]);
 
   // Sync markers with spots.
   useEffect(() => {
@@ -154,6 +166,14 @@ export default function SpotMap({ spots, selectedId, onSelect, addMode, onMapPic
     if (!map || !containerRef.current) return;
     containerRef.current.style.cursor = addMode ? 'crosshair' : '';
   }, [addMode]);
+
+  if (!webglOk) {
+    return (
+      <div className="map-container map-no-webgl" data-testid="map">
+        <p className="muted">Map needs WebGL — not available in this browser.</p>
+      </div>
+    );
+  }
 
   return <div className="map-container" ref={containerRef} data-testid="map" />;
 }
