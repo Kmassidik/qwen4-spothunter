@@ -5,9 +5,12 @@ export type SpotStatus = 'wishlist' | 'tried';
 export interface Spot {
   id: string;
   name: string;
-  address: string;
-  lat: number;
-  lng: number;
+  /** Optional: quick-captured spots may have no address/pin yet. */
+  address?: string;
+  /** Optional: quick-captured spots may have no pin yet. */
+  lat?: number;
+  /** Optional: quick-captured spots may have no pin yet. */
+  lng?: number;
   sourceUrl?: string;
   note?: string;
   dish?: string;

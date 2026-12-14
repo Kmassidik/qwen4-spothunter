@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Spot, SpotInput } from './core/types';
 import { openStore, type SpotStore } from './core/storage';
-import { filterByStatus, hasPin, sortSpots, type SortMode, type StatusFilter } from './core/spots';
-import { distanceKm, formatDistance } from './core/geo';
+import { filterByStatus, hasPin, nearbySpots, sortSpots, type SortMode, type StatusFilter } from './core/spots';
+import { distanceKm, formatDistance, mapsDirectionsUrl } from './core/geo';
 import { parseSpotsDocument } from './core/validation';
 import { serializeExport } from './core/export';
-import { extractUrl, parseShareTarget } from './core/share';
+import { extractUrl, parseShareTarget, quickDraftFrom } from './core/share';
 import SpotForm from './components/SpotForm';
 import SpotList from './components/SpotList';
 import SpotMap from './components/SpotMap';
@@ -56,17 +56,16 @@ export default function App({ dbName }: AppProps) {
   const [filter, setFilter] = useState<StatusFilter>('all');
   const [sortMode, setSortMode] = useState<SortMode>('newest');
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [addMode, setAddMode] = useState<AddMode>(initialShare.url ? 'form' : 'none');
+  const [addMode, setAddMode] = useState<AddMode>('none');
   const [editing, setEditing] = useState<Spot | null>(null);
   const [userLocation, setUserLocation] = useState<UserLocation | null>(null);
   const [geoError, setGeoError] = useState<string | null>(null);
-  const [pendingDraft, setPendingDraft] = useState<SpotInput | null>(
-    initialShare.url ? { name: initialShare.name ?? '', sourceUrl: initialShare.url } : null
-  );
+  const [pendingDraft, setPendingDraft] = useState<SpotInput | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [theme, setTheme] = useState<Theme>(initialTheme);
   const importRef = useRef<HTMLInputElement>(null);
   const toastTimer = useRef<number | undefined>(undefined);
+  const quickRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -84,6 +83,45 @@ export default function App({ dbName }: AppProps) {
     window.clearTimeout(toastTimer.current);
     toastTimer.current = window.setTimeout(() => setToast(null), 3000);
   }, []);
+
+  const refresh = useCallback(async () => {
+    if (!store) return;
+    setSpots(await store.getAll());
+  }, [store]);
+
+  // One-tap quick capture: share-target URL or pasted text becomes a saved
+  // spot immediately (name derived from the share title, URL as provenance).
+  // The form is for *details*, never required.
+  const quickCapture = useCallback(
+    async (text: string | null, url: string | null) => {
+      if (!store) {
+        showToast('Storage not ready yet — try again in a second.');
+        return;
+      }
+      const draft = quickDraftFrom(text, url);
+      if (!draft) {
+        showToast('No link found. Paste a TikTok / YouTube / Reels link.');
+        return;
+      }
+      try {
+        const saved = await store.upsert({ name: draft.name, sourceUrl: draft.sourceUrl });
+        await refresh();
+        setSelectedId(saved.id);
+        showToast(`Saved “${saved.name}” — add a pin from the map when you're ready.`);
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Could not save spot.');
+      }
+    },
+    [store, refresh, showToast]
+  );
+
+  // Boot-time share target: capture immediately, no form.
+  const bootCaptureDone = useRef(false);
+  useEffect(() => {
+    if (bootCaptureDone.current || !store || !initialShare.url) return;
+    bootCaptureDone.current = true;
+    void quickCapture(initialShare.name, initialShare.url);
+  }, [store, initialShare, quickCapture]);
 
   // Boot: open IndexedDB, load spots, handle share-target params.
   useEffect(() => {
@@ -108,11 +146,6 @@ export default function App({ dbName }: AppProps) {
       cancelled = true;
     };
   }, [resolvedDbName]);
-
-  const refresh = useCallback(async () => {
-    if (!store) return;
-    setSpots(await store.getAll());
-  }, [store]);
 
   const handleSave = useCallback(
     async (draft: SpotInput) => {
@@ -155,11 +188,24 @@ export default function App({ dbName }: AppProps) {
 
   const handleMapPick = useCallback(
     (lat: number, lng: number) => {
+      // Pin drop on a selected spot updates it in place (one tap, no form).
+      if (selectedId) {
+        const spot = spots.find((s) => s.id === selectedId);
+        if (spot) {
+          void (async () => {
+            if (!store) return;
+            await store.upsert({ ...spot, lat, lng });
+            await refresh();
+            showToast('Pin updated.');
+          })();
+          return;
+        }
+      }
       setPendingDraft((prev) => ({ ...(prev ?? { name: '' }), lat, lng }));
       setAddMode('form');
       setView('list');
     },
-    []
+    [selectedId, spots, store, refresh, showToast]
   );
 
   const handleGeolocate = useCallback(() => {
@@ -212,9 +258,25 @@ export default function App({ dbName }: AppProps) {
       showToast('No link found in that text.');
       return;
     }
-    setPendingDraft((prev) => ({ ...(prev ?? { name: '' }), sourceUrl: url }));
-    setAddMode('form');
-  }, [showToast]);
+    void quickCapture(text, url);
+  }, [quickCapture, showToast]);
+
+  // Clipboard one-tap: read the clipboard, extract URL, save instantly.
+  const handleClipboardCapture = useCallback(async () => {
+    try {
+      const text = await navigator.clipboard.readText();
+      const url = extractUrl(text);
+      if (!url) {
+        showToast('No link in the clipboard. Copy a video link first.');
+        return;
+      }
+      void quickCapture(text, url);
+    } catch {
+      // Clipboard API blocked (permissions / insecure context): fall back to paste box.
+      quickRef.current?.focus();
+      showToast('Clipboard blocked — paste the link instead.');
+    }
+  }, [quickCapture, showToast]);
 
   const visible = useMemo(() => {
     const filtered = filterByStatus(spots, filter);
@@ -228,10 +290,21 @@ export default function App({ dbName }: AppProps) {
   const distanceFor = useCallback(
     (spot: Spot): string | null => {
       if (!userLocation || !hasPin(spot)) return null;
-      return formatDistance(distanceKm(userLocation.lat, userLocation.lng, spot.lat, spot.lng));
+      return formatDistance(distanceKm(userLocation.lat, userLocation.lng, spot.lat!, spot.lng!));
     },
     [userLocation]
   );
+
+  // Nearby highlight: wishlist spots within 2km of the user (one-tap nudge).
+  const nearby = useMemo(() => {
+    if (!userLocation) return new Set<string>();
+    return new Set(nearbySpots(spots, userLocation).map((s) => s.id));
+  }, [spots, userLocation]);
+
+  const handleOpenMaps = useCallback((spot: Spot) => {
+    if (!hasPin(spot)) return;
+    window.open(mapsDirectionsUrl(spot.lat!, spot.lng!), '_blank', 'noopener');
+  }, []);
 
   return (
     <div className="app">
@@ -314,23 +387,34 @@ export default function App({ dbName }: AppProps) {
               />
             </div>
 
-            <div className="paste-row">
-              <label htmlFor="paste-link">Add from link:</label>
+            <div className="quick-capture" data-testid="quick-capture">
+              <button
+                type="button"
+                id="paste-capture-btn"
+                className="primary big"
+                onClick={() => void handleClipboardCapture()}
+                data-testid="paste-capture"
+              >
+                ⚡ Capture from clipboard
+              </button>
+              <p className="muted small">
+                Copy a TikTok / YouTube / Reels link, tap once — the spot is saved.
+                No forms, no typing.
+              </p>
               <input
+                ref={quickRef}
                 id="paste-link"
                 type="text"
-                placeholder="Paste a TikTok / YouTube / Reels link…"
+                placeholder="…or paste a link here and hit Enter"
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter') handlePasteLink((e.target as HTMLInputElement).value);
+                  if (e.key === 'Enter') {
+                    const el = e.target as HTMLInputElement;
+                    handlePasteLink(el.value);
+                    el.value = '';
+                  }
                 }}
                 data-testid="paste-link"
               />
-              <button type="button" onClick={() => {
-                const el = document.getElementById('paste-link') as HTMLInputElement | null;
-                if (el) handlePasteLink(el.value);
-              }}>
-                Use link
-              </button>
             </div>
 
             <div className="filters">
@@ -381,7 +465,9 @@ export default function App({ dbName }: AppProps) {
               onDelete={handleDelete}
               onToggleStatus={handleToggleStatus}
               distanceFor={distanceFor}
-              emptyHint={spots.length === 0 ? 'No spots yet. Add one, or paste a video link.' : 'No spots match this filter.'}
+              nearbyIds={nearby}
+              onOpenMaps={handleOpenMaps}
+              emptyHint={spots.length === 0 ? 'No spots yet. Capture a video link above — one tap, no forms.' : 'No spots match this filter.'}
             />
           </section>
         ) : (
@@ -395,6 +481,20 @@ export default function App({ dbName }: AppProps) {
               >
                 {addMode === 'map-pick' ? 'Cancel pin drop' : 'Drop a pin'}
               </button>
+              {selected && !hasPin(selected) && addMode !== 'map-pick' && (
+                <button
+                  type="button"
+                  id="place-pin-btn"
+                  onClick={() => setAddMode('map-pick')}
+                >
+                  📍 Place pin for “{selected.name}”
+                </button>
+              )}
+              {selected && hasPin(selected) && (
+                <button type="button" onClick={() => handleOpenMaps(selected)}>
+                  Maps
+                </button>
+              )}
               {selected && (
                 <button type="button" onClick={() => { setEditing(selected); setSelectedId(null); setView('list'); }}>
                   Edit “{selected.name}”
@@ -427,7 +527,17 @@ export default function App({ dbName }: AppProps) {
                     ? `Tried${selected.triedOn ? ` on ${selected.triedOn}` : ''}`
                     : 'Wishlist'}
                 </p>
+                {!hasPin(selected) && (
+                  <p className="muted small" data-testid="popup-nopin">
+                    No pin yet — tap “Place pin” then tap the map.
+                  </p>
+                )}
                 <div className="row">
+                  {hasPin(selected) && (
+                    <button type="button" onClick={() => handleOpenMaps(selected)}>
+                      Maps
+                    </button>
+                  )}
                   <button type="button" onClick={() => void handleToggleStatus(selected.id)}>
                     Mark {selected.status === 'tried' ? 'wishlist' : 'tried'}
                   </button>

@@ -16,3 +16,11 @@ export function formatDistance(km: number): string {
   if (km < 10) return `${km.toFixed(1)} km`;
   return `${Math.round(km)} km`;
 }
+
+/**
+ * Open-street-map directions link for a coordinate (works on phone + desktop,
+ * no API key). One-tap "go there" from any spot card.
+ */
+export function mapsDirectionsUrl(lat: number, lng: number): string {
+  return `https://www.openstreetmap.org/directions?to=${lat},${lng}`;
+}

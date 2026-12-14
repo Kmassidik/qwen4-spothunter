@@ -202,15 +202,37 @@ button.active { background: var(--accent); color: var(--accent-on); border-color
 button.danger { color: var(--danger); }
 button.danger:hover { border-color: var(--danger); }
 
-.paste-row {
+/* One-tap quick capture: the primary flow. Big button, paste box, no form. */
+.quick-capture {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  flex-direction: column;
   gap: var(--space-2);
   margin-bottom: var(--space-3);
+  padding: var(--space-3);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-xl);
+  background: var(--panel-alt);
 }
 
-.paste-row input { flex: 1; min-width: 200px; }
+.quick-capture .muted { margin: 0; }
+
+button.big {
+  font-size: 1.05rem;
+  font-weight: 600;
+  padding: 12px 16px;
+  width: 100%;
+  border-radius: var(--radius-lg);
+}
+
+button.primary {
+  background: var(--accent);
+  color: var(--accent-on);
+  border-color: var(--accent);
+}
+
+button.primary:hover { filter: brightness(1.05); }
+
+.quick-capture input { width: 100%; }
 
 input, textarea, select {
   font: inherit;
@@ -294,6 +316,9 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
 
 .badge.wishlist { background: var(--warn-soft); color: var(--accent-2); }
 .badge.tried { background: var(--tried-soft); color: var(--accent); }
+.badge.nearby-badge { background: var(--tried-soft); color: var(--accent); }
+
+.spot-item.nearby { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
 
 .spot-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .spot-actions button { font-size: 0.85rem; padding: 4px 10px; }

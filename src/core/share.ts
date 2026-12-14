@@ -38,3 +38,50 @@ export function parseShareTarget(params: URLSearchParams): { url: string | null;
 export function isKnownVideoPlatform(url: string): boolean {
   return /(?:^|\.)?(?:tiktok\.com|youtu\.be|youtube\.com|instagram\.com|facebook\.com|fb\.watch)\//i.test(url);
 }
+
+/**
+ * Derive a default spot name from a share target or pasted text, so quick
+ * capture needs zero typing. Strips platform chrome and trailing junk.
+ * Falls back to the platform name, then "Saved spot".
+ */
+export function nameFromShareText(text: string | null | undefined, url: string | null): string {
+  const t = (text ?? '').trim();
+  if (t.length > 0) {
+    // Common share-sheet prefixes: "Ramen spot - TikTok", "Check out ... | TikTok"
+    const cleaned = t
+      .replace(/\s*[-–|—]\s*(tiktok|instagram|youtube|reels|shorts|facebook)\s*$/i, '')
+      .replace(/\s*\|\s*(tiktok|instagram|youtube|reels|shorts|facebook)\s*$/i, '')
+      .trim();
+    if (cleaned.length > 0) return cleaned.slice(0, 120);
+  }
+  if (url) {
+    const m = /(?:^|\.)?(?:tiktok|youtube|youtu\.be|instagram|facebook|fb\.watch)(?:\.|\/)/i.exec(url);
+    if (m) {
+      const host = m[0].replace(/^(?:www\.)?/, '').replace(/\/$/, '').replace(/\.(?:be|watch)$/, '');
+      return `${host.replace(/\./g, '')} spot`;
+    }
+  }
+  return 'Saved spot';
+}
+
+/** One-tap capture draft from a share-target URL or pasted text. */
+export interface QuickDraft {
+  name: string;
+  sourceUrl?: string;
+  note?: string;
+}
+
+/**
+ * Build a quick-capture draft: name from title (or derived), URL stored as
+ * provenance. No form fields required — the spot is valid with just a name.
+ *
+ * `text` is share-sheet text; when it merely *contains* the URL (a pasted
+ * link with surrounding words), the URL is not a title — derive the name
+ * from the URL instead.
+ */
+export function quickDraftFrom(text: string | null | undefined, url: string | null): QuickDraft | null {
+  if (!url) return null;
+  const t = (text ?? '').trim();
+  const titleOnly = t.length > 0 && !t.includes(url) ? t : null;
+  return { name: nameFromShareText(titleOnly, url), sourceUrl: url };
+}

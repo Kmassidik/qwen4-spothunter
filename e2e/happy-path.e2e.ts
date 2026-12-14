@@ -41,17 +41,21 @@ test('add a spot, tag it tried, and it persists across reload', async ({ page })
   await expect(page.getByText('Ichiran Ramen')).toHaveCount(0);
 });
 
-test('paste-link bridge pre-fills the add form', async ({ page }) => {
+test('paste-link quick-captures a spot on Enter (one tap)', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByTestId('empty-hint')).toBeVisible();
 
-  // Paste a link with surrounding text into the bridge input.
+  // Paste a link with surrounding text into the quick-capture box, hit Enter.
   await page.getByTestId('paste-link').fill('found this https://www.tiktok.com/@ramenking/video/7422 cool');
-  await page.getByRole('button', { name: 'Use link' }).click();
+  await page.getByTestId('paste-link').press('Enter');
 
-  // The add form opens pre-filled with the extracted URL.
-  await expect(page.getByTestId('spot-form')).toBeVisible();
-  await expect(page.getByTestId('spot-url')).toHaveValue('https://www.tiktok.com/@ramenking/video/7422');
+  // The spot is saved immediately — no form, just the list entry.
+  const spotName = page.locator('.spot-name', { hasText: 'tiktok spot' });
+  await expect(spotName).toBeVisible();
+  await expect(page.getByTestId('spot-form')).toBeHidden();
+  // It persists across reload (quick capture is not a draft).
+  await page.reload();
+  await expect(page.locator('.spot-name', { hasText: 'tiktok spot' })).toBeVisible();
 });
 
 test('export downloads a JSON file with the spots', async ({ page }) => {

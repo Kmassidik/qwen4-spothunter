@@ -84,12 +84,13 @@ describe('validateSpotDraft', () => {
     expect(r.ok).toBe(false);
   });
 
-  it('accepts a draft without coordinates (pin unset)', () => {
+  it('accepts a draft without coordinates (pin unset — quick capture)', () => {
     const r = validateSpotDraft({ name: 'Place' });
     expect(r.ok).toBe(true);
     if (r.ok) {
-      expect(r.spot.lat).toBe(0);
-      expect(r.spot.lng).toBe(0);
+      // Pinless spots stay valid: lat/lng are omitted, not defaulted to 0.
+      expect(r.spot.lat).toBeUndefined();
+      expect(r.spot.lng).toBeUndefined();
     }
   });
 

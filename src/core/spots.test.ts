@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'bun:test';
 import type { Spot } from './types';
-import { filterByStatus, sortSpots, hasPin, applyStatus } from './spots';
+import { filterByStatus, sortSpots, hasPin, applyStatus, isReady, nearbySpots } from './spots';
 
 function spot(partial: Partial<Spot> & { id: string }): Spot {
   return {
@@ -8,6 +8,18 @@ function spot(partial: Partial<Spot> & { id: string }): Spot {
     address: '',
     lat: 52.52,
     lng: 13.405,
+    status: 'wishlist',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    ...partial
+  };
+}
+
+/** A spot with no pin at all (quick-captured). */
+function pinless(partial: Partial<Spot> & { id: string }): Spot {
+  return {
+    name: 'x',
+    address: '',
     status: 'wishlist',
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
@@ -127,5 +139,28 @@ describe('applyStatus', () => {
     applyStatus(s, 'tried', now);
     expect(s.status).toBe('wishlist');
     expect(s.triedOn).toBeUndefined();
+  });
+});
+describe('isReady', () => {
+  it('requires a name and a pin', () => {
+    expect(isReady(spot({ id: 'a', lat: 35.68, lng: 139.76 }))).toBe(true);
+    expect(isReady(pinless({ id: 'a' }))).toBe(false); // no pin
+    expect(isReady(spot({ id: 'a', name: '   ', lat: 35.68, lng: 139.76 }))).toBe(false); // blank name
+  });
+});
+
+describe('nearbySpots', () => {
+  const user = { lat: 52.52, lng: 13.4 };
+  it('returns wishlist spots within the radius', () => {
+    const near = spot({ id: 'near', lat: 52.53, lng: 13.41, status: 'wishlist' }); // ~1 km
+    const far = spot({ id: 'far', lat: 48.14, lng: 11.58, status: 'wishlist' }); // ~500 km
+    const tried = spot({ id: 'tried', lat: 52.53, lng: 13.41, status: 'tried' });
+    const got = nearbySpots([near, far, tried], user, 2);
+    expect(got.map((s) => s.id)).toEqual(['near']);
+  });
+
+  it('excludes pinless spots', () => {
+    const got = nearbySpots([pinless({ id: 'nopin' })], user, 2);
+    expect(got).toHaveLength(0);
   });
 });

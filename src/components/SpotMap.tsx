@@ -93,7 +93,7 @@ export default function SpotMap({ spots, selectedId, onSelect, addMode, onMapPic
       el.setAttribute('aria-label', spot.name);
       el.textContent = spot.name.slice(0, 1).toUpperCase();
       const marker = new maplibregl.Marker({ element: el })
-        .setLngLat([spot.lng, spot.lat])
+        .setLngLat([spot.lng!, spot.lat!])
         .addTo(map);
       el.addEventListener('click', () => onSelectRef.current(spot.id));
       current.set(spot.id, marker);
@@ -135,17 +135,17 @@ export default function SpotMap({ spots, selectedId, onSelect, addMode, onMapPic
       html.appendChild(tag);
     }
 
-    const popup = new maplibregl.Popup({ offset: 24 }).setLngLat([spot.lng, spot.lat]).setHTML('').addTo(map);
+    const popup = new maplibregl.Popup({ offset: 24 }).setLngLat([spot.lng!, spot.lat!]).setHTML('').addTo(map);
     popup.setDOMContent(html);
     popupRef.current = popup;
-    map.easeTo({ center: [spot.lng, spot.lat], zoom: Math.max(map.getZoom(), 10) });
+    map.easeTo({ center: [spot.lng!, spot.lat!], zoom: Math.max(map.getZoom(), 10) });
   }, [selectedId, spots]);
 
   // Focus prop: center on a spot when it changes (e.g. from list click).
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !focus || !hasPin(focus)) return;
-    map.easeTo({ center: [focus.lng, focus.lat], zoom: Math.max(map.getZoom(), 10) });
+    map.easeTo({ center: [focus.lng!, focus.lat!], zoom: Math.max(map.getZoom(), 10) });
   }, [focus]);
 
   // Cursor hint in add mode.

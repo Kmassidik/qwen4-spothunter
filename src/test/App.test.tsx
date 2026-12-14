@@ -93,15 +93,34 @@ describe('App component flow', () => {
     expect(screen.queryByText('Place B')).toBeNull();
   });
 
-  it('opens the add form pre-filled from a share-target URL', async () => {
+  it('one-tap captures from a share-target URL (no form)', async () => {
     // Set the query string BEFORE mounting: App reads share params on mount.
     window.history.replaceState({}, '', '/?url=https%3A%2F%2Fwww.tiktok.com%2F%40food%2Fvideo%2F1&title=Viral%20ramen');
     dbCounter += 1;
     render(<App dbName={`spothunter-test-${dbCounter}`} />);
+    // Quick capture saves immediately: the spot appears in the list, no form.
     await waitFor(() => {
-      const urlInput = screen.getByTestId('spot-url') as HTMLInputElement;
-      expect(urlInput.value).toBe('https://www.tiktok.com/@food/video/1');
+      expect(screen.getByText('Viral ramen')).toBeTruthy();
     });
-    expect((screen.getByTestId('spot-name') as HTMLInputElement).value).toBe('Viral ramen');
+    expect(screen.queryByTestId('spot-form')).toBeNull();
+    // The toast confirms the capture.
+    await waitFor(() => {
+      expect(screen.getByTestId('toast')).toBeTruthy();
+    });
+  });
+
+  it('paste-link box saves immediately on Enter (quick capture)', async () => {
+    renderApp();
+    await waitFor(() => expect(screen.getByTestId('empty-hint')).toBeTruthy());
+
+    fireEvent.change(screen.getByTestId('paste-link'), {
+      target: { value: 'found this https://www.tiktok.com/@ramenking/video/7422 cool' }
+    });
+    fireEvent.keyDown(screen.getByTestId('paste-link'), { key: 'Enter' });
+
+    await waitFor(() => {
+      expect(screen.getByText('tiktok spot')).toBeTruthy();
+    });
+    expect(screen.queryByTestId('spot-form')).toBeNull();
   });
 });

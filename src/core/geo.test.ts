@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'bun:test';
-import { distanceKm, formatDistance } from './geo';
+import { distanceKm, formatDistance, mapsDirectionsUrl } from './geo';
 
 describe('distanceKm', () => {
   it('returns 0 for identical points', () => {
@@ -39,5 +39,10 @@ describe('formatDistance', () => {
   it('formats >= 10 km as whole numbers', () => {
     expect(formatDistance(12.6)).toBe('13 km');
     expect(formatDistance(504.3)).toBe('504 km');
+  });
+});
+describe('mapsDirectionsUrl', () => {
+  it('builds an OSM directions link', () => {
+    expect(mapsDirectionsUrl(52.52, 13.4)).toBe('https://www.openstreetmap.org/directions?to=52.52,13.4');
   });
 });

@@ -78,7 +78,11 @@ export function parseSpotsDocument(raw: unknown): Spot[] | null {
   return spots;
 }
 
-/** Validate a draft from the add/edit form. */
+/**
+ * Validate a draft from the add/edit form OR one-tap quick capture.
+ * Quick-captured spots may have no pin/address yet — they stay valid with
+ * just a name (the pin can be added later from the map).
+ */
 export function validateSpotDraft(draft: SpotInput): { ok: true; spot: Spot } | { ok: false; error: string } {
   const name = optionalString(draft.name);
   if (!name) return { ok: false, error: 'Name is required.' };
@@ -93,8 +97,7 @@ export function validateSpotDraft(draft: SpotInput): { ok: true; spot: Spot } | 
       id: draft.id ?? crypto.randomUUID(),
       name,
       address: optionalString(draft.address) ?? '',
-      lat: lat ?? 0,
-      lng: lng ?? 0,
+      ...(hasPin ? { lat, lng } : {}),
       sourceUrl: optionalString(draft.sourceUrl),
       note: optionalString(draft.note),
       dish: optionalString(draft.dish),

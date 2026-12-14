@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'bun:test';
-import { extractUrl, parseShareTarget, isKnownVideoPlatform } from './share';
+import { extractUrl, parseShareTarget, isKnownVideoPlatform, nameFromShareText, quickDraftFrom } from './share';
 
 describe('extractUrl', () => {
   it('extracts a bare URL', () => {
@@ -70,5 +70,36 @@ describe('isKnownVideoPlatform', () => {
 
   it('does not flag unknown hosts', () => {
     expect(isKnownVideoPlatform('https://example.com/video')).toBe(false);
+  });
+});
+describe('nameFromShareText', () => {
+  it('strips platform suffixes from share-sheet titles', () => {
+    expect(nameFromShareText('Viral ramen - TikTok', null)).toBe('Viral ramen');
+    expect(nameFromShareText('Best tacos | Instagram', null)).toBe('Best tacos');
+  });
+
+  it('derives a platform name when there is no usable title', () => {
+    expect(nameFromShareText(null, 'https://www.tiktok.com/@x/video/1')).toBe('tiktok spot');
+    expect(nameFromShareText(undefined, 'https://youtu.be/abc')).toBe('youtu spot');
+  });
+
+  it('falls back to Saved spot', () => {
+    expect(nameFromShareText(null, null)).toBe('Saved spot');
+  });
+});
+
+describe('quickDraftFrom', () => {
+  it('returns null without a url', () => {
+    expect(quickDraftFrom('some text', null)).toBeNull();
+  });
+
+  it('uses a real title when the text does not contain the url', () => {
+    const d = quickDraftFrom('Viral ramen - TikTok', 'https://www.tiktok.com/@food/video/1');
+    expect(d).toEqual({ name: 'Viral ramen', sourceUrl: 'https://www.tiktok.com/@food/video/1' });
+  });
+
+  it('derives the name when the pasted text merely contains the url', () => {
+    const d = quickDraftFrom('found this https://www.tiktok.com/@ramenking/video/7422 cool', 'https://www.tiktok.com/@ramenking/video/7422');
+    expect(d?.name).toBe('tiktok spot');
   });
 });

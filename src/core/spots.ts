@@ -7,6 +7,8 @@ export type SortMode = 'newest' | 'oldest' | 'distance';
 /** Spots with a confirmed pin (lat/lng within valid range). */
 export function hasPin(spot: Spot): boolean {
   return (
+    spot.lat !== undefined &&
+    spot.lng !== undefined &&
     Number.isFinite(spot.lat) &&
     Number.isFinite(spot.lng) &&
     spot.lat >= -90 &&
@@ -15,6 +17,26 @@ export function hasPin(spot: Spot): boolean {
     spot.lng <= 180 &&
     !(spot.lat === 0 && spot.lng === 0)
   );
+}
+
+/** A spot is "ready" when it has a name AND a confirmed pin (map-worthy). */
+export function isReady(spot: Spot): boolean {
+  return spot.name.trim().length > 0 && hasPin(spot);
+}
+
+/**
+ * Wishlist spots within `radiusKm` of the user's location.
+ * Used for the one-tap "nearby" highlight (GeoTok-style nudges, local-only).
+ */
+export function nearbySpots(
+  spots: Spot[],
+  userLocation: { lat: number; lng: number },
+  radiusKm = 2
+): Spot[] {
+  return spots.filter((s) => {
+    if (s.status !== 'wishlist' || !hasPin(s)) return false;
+    return distanceKm(userLocation.lat, userLocation.lng, s.lat!, s.lng!) <= radiusKm;
+  });
 }
 
 /** Filter by status ('all' passes everything). */
@@ -39,8 +61,8 @@ export function sortSpots(
     case 'distance': {
       if (!userLocation) return copy.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
       return copy.sort((a, b) => {
-        const pa = hasPin(a) ? distanceKm(userLocation.lat, userLocation.lng, a.lat, a.lng) : Infinity;
-        const pb = hasPin(b) ? distanceKm(userLocation.lat, userLocation.lng, b.lat, b.lng) : Infinity;
+        const pa = hasPin(a) ? distanceKm(userLocation.lat, userLocation.lng, a.lat!, a.lng!) : Infinity;
+        const pb = hasPin(b) ? distanceKm(userLocation.lat, userLocation.lng, b.lat!, b.lng!) : Infinity;
         if (pa !== pb) return pa - pb;
         return b.updatedAt.localeCompare(a.updatedAt);
       });
