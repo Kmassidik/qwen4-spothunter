@@ -14,17 +14,21 @@
   --border: #e6e9e4;
   --border-strong: #d6dbd3;
   --text: #17211d;
-  --muted: #77817b;
+  /* WCAG AA: muted text must hit 4.5:1 on white AND on --bg (#f7f8f5). */
+  --muted: #5f6a64;
   --accent: #146b50;
   --accent-hover: #0f5a43;
   --accent-soft: rgba(20, 107, 80, 0.12);
   --accent-on: #ffffff;
-  --accent-2: #f3a45d;
+  /* WCAG AA: accent-2 is used as text/border, needs 3:1 on white. */
+  --accent-2: #b06a2c;
   --lime: #c9f36b;
   --soft: #eaf4ed;
   --danger: #b91c1c;
   --danger-soft: #fee2e2;
   --warn-soft: #fef3c7;
+  /* WCAG AA: warn text on --warn-soft needs 4.5:1. */
+  --warn-text: #7c5310;
   --tried-soft: #d9f0e2;
   --toast-bg: #17211d;
   --toast-fg: #ffffff;
@@ -34,6 +38,8 @@
   /* legacy alias: the marketing chrome keeps hard-edged cards */
   --hard-edge: #1a3020;
   --glow: rgba(20, 107, 80, 0.25);
+  /* WCAG AA focus ring: high-contrast, visible on light and dark. */
+  --focus-ring: #0f5a43;
 
   /* spacing scale (4px base) */
   --space-1: 0.25rem;
@@ -63,6 +69,15 @@
 }
 
 * { box-sizing: border-box; }
+
+/* WCAG 2.4.7/2.4.11: a single, strong, high-contrast focus indicator for
+   every focusable element (buttons, links, chips, inputs, selects, tabs).
+   The soft accent-soft tint alone is invisible for low-vision users. */
+:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
 
 body {
   margin: 0;
@@ -180,10 +195,13 @@ body {
 }
 
 .search-input:focus {
-  outline: none;
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
+
+/* Only suppress the outline for pointer focus; keyboard focus keeps the
+   global :focus-visible ring (WCAG 2.4.7). */
+.search-input:focus:not(:focus-visible) { outline: none; }
 
 .search-input::placeholder { color: var(--muted); }
 
@@ -209,6 +227,24 @@ body {
   gap: 18px;
   align-items: stretch;
   min-height: calc(100vh - 130px);
+}
+
+/* WCAG 2.4.1: skip link, visually hidden until focused. */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 1000;
+  background: var(--accent);
+  color: var(--accent-on);
+  padding: 10px 16px;
+  border-radius: 0 0 8px 0;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.skip-link:focus {
+  left: 0;
 }
 
 .sidebar {
@@ -260,6 +296,8 @@ body {
   border: 0;
   background: transparent;
   border-radius: 8px;
+  /* WCAG 2.5.8: touch targets need >= 24px (we use 40px for comfort). */
+  min-height: 40px;
   padding: 9px 5px;
   font-size: 12px;
   font-weight: 750;
@@ -380,10 +418,15 @@ input, textarea, select {
 input:hover, textarea:hover, select:hover { border-color: var(--accent); }
 
 input:focus, textarea:focus, select:focus {
-  outline: none;
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
+
+/* Only suppress the outline for pointer focus; keyboard focus keeps the
+   global :focus-visible ring (WCAG 2.4.7). */
+input:focus:not(:focus-visible),
+textarea:focus:not(:focus-visible),
+select:focus:not(:focus-visible) { outline: none; }
 
 input::placeholder, textarea::placeholder { color: var(--muted); }
 
@@ -393,9 +436,11 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
 .chip {
   border: 1px solid var(--border);
   background: var(--panel);
-  color: #58635d;
+  color: var(--muted);
   border-radius: 999px;
-  padding: 7px 11px;
+  /* WCAG 2.5.8: touch targets need >= 24px (we use 36px for comfort). */
+  min-height: 36px;
+  padding: 7px 13px;
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
@@ -424,13 +469,15 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
   border: 0;
   background: transparent;
   font-weight: 700;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text);
-  padding: 2px 4px;
+  /* WCAG 2.5.8: keep the select a comfortable touch target. */
+  min-height: 32px;
+  padding: 4px 6px;
   cursor: pointer;
 }
 
-.sortrow select:focus { outline: none; box-shadow: none; }
+.sortrow select:focus:not(:focus-visible) { outline: none; box-shadow: none; }
 
 /* ---------- Saved tab: form + list ---------- */
 
@@ -516,14 +563,14 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
   letter-spacing: 0.03em;
 }
 
-.badge.wishlist { background: var(--warn-soft); color: #9a6a2f; }
+.badge.wishlist { background: var(--warn-soft); color: var(--warn-text); }
 .badge.tried { background: var(--tried-soft); color: var(--accent); }
 .badge.nearby-badge { background: var(--accent); color: var(--accent-on); animation: pop-in 200ms var(--spring) backwards; }
-.badge.favorite { background: var(--warn-soft); color: #9a6a2f; }
+.badge.favorite { background: var(--warn-soft); color: var(--warn-text); }
 
 .spot-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .spot-actions button { font-size: 0.82rem; padding: 4px 10px; }
-.spot-actions button.fav.active { background: var(--warn-soft); border-color: var(--accent-2); color: #9a6a2f; }
+.spot-actions button.fav.active { background: var(--warn-soft); border-color: var(--accent-2); color: var(--warn-text); }
 .spot-actions button.danger { color: var(--danger); }
 .spot-actions button.danger:hover { border-color: var(--danger); }
 
@@ -578,7 +625,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
   font-size: 10px;
   font-weight: 700;
   background: #f2f5f1;
-  color: #58635d;
+  color: var(--muted);
   border-radius: 6px;
   padding: 3px 6px;
 }
@@ -658,7 +705,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
 
 .manual-pop .row { display: flex; align-items: center; gap: 8px; }
 
-.manual-pop .row span { font-size: 11px; font-weight: 750; color: #58635d; width: 26px; }
+.manual-pop .row span { font-size: 11px; font-weight: 750; color: var(--muted); width: 26px; }
 
 .manual-pop .search-input { flex: 1; height: 36px; min-width: 0; }
 
@@ -694,7 +741,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
   font-weight: 600;
 }
 .banner.error { background: var(--danger-soft); color: var(--danger); }
-.banner.warn { background: var(--warn-soft); color: #9a6a2f; }
+.banner.warn { background: var(--warn-soft); color: var(--warn-text); }
 
 /* ---------- Map area (prototype .maparea overlays) ---------- */
 
@@ -790,6 +837,13 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
   background: color-mix(in srgb, var(--panel) 80%, transparent);
   border-radius: 8px;
   padding: 4px 8px;
+}
+
+/* WCAG 2.5.8: bump MapLibre's built-in zoom/navigation controls to a
+   comfortable touch target (they render at ~29px by default). */
+.maplibregl-ctrl-group button {
+  width: 40px;
+  height: 40px;
 }
 
 /* Teardrop marker (prototype .marker): rotated square with a ✦ inside. */
@@ -930,7 +984,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
 
 .youtube-panel .paneldesc { margin: 0 0 8px; font-size: 12px; color: var(--muted); }
 
-.fieldlabel { font-size: 11px; font-weight: 750; color: #58635d; margin-top: 4px; }
+.fieldlabel { font-size: 11px; font-weight: 750; color: var(--muted); margin-top: 4px; }
 
 .field { width: 100%; }
 

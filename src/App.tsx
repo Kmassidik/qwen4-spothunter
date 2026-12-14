@@ -653,6 +653,10 @@ export default function App({ dbName }: AppProps) {
 
   return (
     <div className="app">
+      {/* WCAG 2.4.1: skip link so keyboard users can jump past the navbar. */}
+      <a className="skip-link" href="#main">
+        Skip to main content
+      </a>
       <header className="topbar">
         <Link to="/" className="brand">
           <span className="brandmark" aria-hidden="true">⌖</span>
@@ -821,7 +825,7 @@ export default function App({ dbName }: AppProps) {
           <span className="loading-dot" aria-hidden="true" /> Loading your spots…
         </div>
       ) : (
-        <div className="layout">
+        <main className="layout" id="main" tabIndex={-1}>
           <aside className="sidebar" data-testid="sidebar">
             <div className="sidehead">
               <div className="eyebrow">Local food discovery</div>
@@ -1017,7 +1021,7 @@ export default function App({ dbName }: AppProps) {
               {toast}
             </div>
           </section>
-        </div>
+        </main>
       )}
 
       <footer className="footer">
