@@ -22,6 +22,23 @@ interface UserLocation {
   lng: number;
 }
 
+/**
+ * Friendly message for geolocation failures. On http:// (non-localhost)
+ * origins browsers block GPS outright, so the raw error is useless — point
+ * the user at the manual fallback instead.
+ */
+function describeGeoError(err: GeolocationPositionError): string {
+  if (err.code === err.PERMISSION_DENIED) {
+    return window.location.protocol === 'https:' || window.location.hostname === 'localhost'
+      ? 'Location permission denied — allow it in the browser, or use 📍 Set location.'
+      : 'This site is not https, so the browser blocks GPS. Use 📍 Set location to type your coordinates.';
+  }
+  if (err.code === err.POSITION_UNAVAILABLE) {
+    return 'Your position is unavailable right now. Use 📍 Set location to type your coordinates.';
+  }
+  return 'Locating took too long. Use 📍 Set location to type your coordinates.';
+}
+
 interface AppProps {
   /** IndexedDB name override (tests inject a fresh name per run). */
   dbName?: string;
@@ -49,7 +66,26 @@ export default function App({ dbName }: AppProps) {
   const [selection, setSelection] = useState<Selection | null>(null);
   const [addMode, setAddMode] = useState<AddMode>('none');
   const [editing, setEditing] = useState<Spot | null>(null);
-  const [userLocation, setUserLocation] = useState<UserLocation | null>(null);
+  const [userLocation, setUserLocation] = useState<UserLocation | null>(() => {
+    // Restore the last known position so the map opens where the user
+    // actually is, instead of the hardcoded default center (Jatinegara).
+    try {
+      const raw = localStorage.getItem('spothunter:location');
+      if (!raw) return null;
+      const pos = JSON.parse(raw) as { lat?: number; lng?: number };
+      if (
+        typeof pos?.lat === 'number' &&
+        typeof pos?.lng === 'number' &&
+        Number.isFinite(pos.lat) &&
+        Number.isFinite(pos.lng)
+      ) {
+        return { lat: pos.lat, lng: pos.lng };
+      }
+    } catch {
+      // Corrupt or unavailable storage: fall back to no saved position.
+    }
+    return null;
+  });
   const [geoError, setGeoError] = useState<string | null>(null);
   const [pendingDraft, setPendingDraft] = useState<SpotInput | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -122,6 +158,16 @@ export default function App({ dbName }: AppProps) {
       cancelled = true;
     };
   }, [resolvedDbName]);
+
+  // Persist the position whenever it changes.
+  useEffect(() => {
+    if (!userLocation) return;
+    try {
+      localStorage.setItem('spothunter:location', JSON.stringify(userLocation));
+    } catch {
+      // Storage unavailable (private mode): position just won't persist.
+    }
+  }, [userLocation]);
 
   // One-tap quick capture: share-target URL or pasted text becomes a saved
   // spot immediately (name derived from the share title, URL as provenance).
@@ -234,12 +280,12 @@ export default function App({ dbName }: AppProps) {
   const handleGeolocate = useCallback(() => {
     setGeoError(null);
     if (!('geolocation' in navigator)) {
-      setGeoError('Geolocation is not supported by this browser.');
+      setGeoError('Geolocation is not supported by this browser. Use 📍 Set location instead.');
       return;
     }
     navigator.geolocation.getCurrentPosition(
       (pos) => setUserLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
-      (err) => setGeoError(err.message || 'Could not get your location.')
+      (err) => setGeoError(describeGeoError(err))
     );
   }, []);
 
@@ -247,7 +293,7 @@ export default function App({ dbName }: AppProps) {
   const handleFindNearMe = useCallback(() => {
     setGeoError(null);
     if (!('geolocation' in navigator)) {
-      setGeoError('Geolocation is not supported by this browser.');
+      setGeoError('Geolocation is not supported by this browser. Use 📍 Set location instead.');
       return;
     }
     navigator.geolocation.getCurrentPosition(
@@ -256,7 +302,7 @@ export default function App({ dbName }: AppProps) {
         setUserLocation(origin);
         void runDiscover(origin, { radiusM: 1500 });
       },
-      (err) => setGeoError(err.message || 'Could not get your location.')
+      (err) => setGeoError(describeGeoError(err))
     );
   }, [runDiscover]);
 
@@ -964,6 +1010,12 @@ export default function App({ dbName }: AppProps) {
                 }}
               />
             )}
+
+            {/* Toast lives inside the map area, above the floating bottom
+                controls, so it never covers the Drop-a-pin / hint buttons. */}
+            <div className={`toast ${toast ? 'show' : ''}`} role="status" data-testid="toast">
+              {toast}
+            </div>
           </section>
         </div>
       )}
@@ -972,10 +1024,6 @@ export default function App({ dbName }: AppProps) {
         Made for curious eaters. Your saved places and notes stay in this browser. ·{' '}
         <Link to="/">Home</Link> · <Link to="/about">About</Link>
       </footer>
-
-      <div className={`toast ${toast ? 'show' : ''}`} role="status" data-testid="toast">
-        {toast}
-      </div>
     </div>
   );
 }

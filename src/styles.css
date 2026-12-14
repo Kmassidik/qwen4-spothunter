@@ -891,10 +891,14 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
 .detail .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 
 .toast {
-  position: fixed;
-  bottom: 24px;
+  /* Lives inside .maparea (position: relative), centered horizontally and
+     sitting above the floating bottom controls (drop-pin / hint) and the
+     detail card, so it never covers a clickable button. */
+  position: absolute;
+  bottom: 118px;
   left: 50%;
   transform: translate(-50%, 12px);
+  max-width: calc(100% - 32px);
   background: var(--toast-bg);
   color: var(--toast-fg);
   border: 0;
@@ -902,7 +906,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
   border-radius: 10px;
   font-size: var(--text-sm);
   font-weight: 600;
-  z-index: 50;
+  z-index: 700;
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.2s ease, transform 0.2s ease;
