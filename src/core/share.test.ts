@@ -46,6 +46,18 @@ describe('parseShareTarget', () => {
     expect(parseShareTarget(params).name).toBe('Some text');
   });
 
+  it('reads the Web Share Target name param (Chrome manifest mapping)', () => {
+    const params = new URLSearchParams('url=https://tiktok.com/@x/video/1&name=Best ramen - TikTok');
+    const r = parseShareTarget(params);
+    expect(r.url).toBe('https://tiktok.com/@x/video/1');
+    expect(r.name).toBe('Best ramen - TikTok');
+  });
+
+  it('prefers name over title when both are present', () => {
+    const params = new URLSearchParams('url=https://youtu.be/xyz&name=FromName&title=FromTitle');
+    expect(parseShareTarget(params).name).toBe('FromName');
+  });
+
   it('handles missing params', () => {
     const r = parseShareTarget(new URLSearchParams(''));
     expect(r.url).toBeNull();

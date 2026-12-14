@@ -27,7 +27,9 @@ export function extractUrl(text: string): string | null {
  */
 export function parseShareTarget(params: URLSearchParams): { url: string | null; name: string | null } {
   const url = params.get('url');
-  const title = params.get('title') ?? params.get('text');
+  // The Web Share Target manifest maps the share title to `name` (Chrome/
+  // Android) or `title`; `text` carries the shared body.
+  const title = params.get('name') ?? params.get('title') ?? params.get('text');
   return {
     url: url && URL_RE.test(url) ? url : extractUrl(params.toString()),
     name: title && title.trim().length > 0 ? title.trim() : null

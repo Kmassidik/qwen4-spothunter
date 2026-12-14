@@ -71,3 +71,22 @@ test('the map-first layout renders sidebar and map', async ({ page }) => {
   await expect(page.getByTestId('sidebar')).toBeVisible();
   await expect(page.getByTestId('maparea')).toBeVisible();
 });
+
+test('share-target URL quick-captures on boot (Web Share Target flow)', async ({ page }) => {
+  // This is the URL a phone's share sheet produces via the PWA manifest:
+  // /app?name=<title>&url=<link>. The app captures it silently on boot.
+  await page.goto(
+    '/app?name=' +
+      encodeURIComponent('Best ramen in Tokyo - TikTok') +
+      '&url=' +
+      encodeURIComponent('https://www.tiktok.com/@ramenking/video/7422')
+  );
+  await expect(page.getByTestId('discover-empty')).toBeVisible();
+
+  // The spot is saved with the share title as its name.
+  await page.getByTestId('tab-saved').click();
+  await expect(page.locator('.spot-name', { hasText: 'Best ramen in Tokyo' })).toBeVisible();
+
+  // The share params are stripped from the URL (refresh must not re-capture).
+  await expect(page).toHaveURL(/\/app$/);
+});

@@ -122,34 +122,37 @@ export default function App({ dbName }: AppProps) {
   );
 
   const quickCapture = useCallback(
-    async (text: string | null, url: string | null) => {
+    async (text: string | null, url: string | null, opts?: { silent?: boolean }) => {
       if (!store) {
-        showToast('Storage not ready yet — try again in a second.');
+        if (!opts?.silent) showToast('Storage not ready yet — try again in a second.');
         return;
       }
       const draft = quickDraftFrom(text, url);
       if (!draft) {
-        showToast('No link found. Paste a TikTok / YouTube / Reels link.');
+        if (!opts?.silent) showToast('No link found. Paste a TikTok / YouTube / Reels link.');
         return;
       }
       try {
         const saved = await store.upsert({ name: draft.name, sourceUrl: draft.sourceUrl });
         await refresh();
         selectSpot(saved.id);
-        showToast(`Saved “${saved.name}” — add a pin from the map when you're ready.`);
+        if (!opts?.silent) {
+          showToast(`Saved “${saved.name}” — add a pin from the map when you're ready.`);
+        }
       } catch (err) {
-        showToast(err instanceof Error ? err.message : 'Could not save spot.');
+        if (!opts?.silent) showToast(err instanceof Error ? err.message : 'Could not save spot.');
       }
     },
     [store, refresh, showToast, selectSpot]
   );
 
-  // Boot-time share target: capture immediately, no form.
+  // Boot-time share target: capture immediately, no form. The share sheet
+  // already confirmed the link, so a failed capture stays silent (no toast).
   const bootCaptureDone = useRef(false);
   useEffect(() => {
     if (bootCaptureDone.current || !store || !initialShare.url) return;
     bootCaptureDone.current = true;
-    void quickCapture(initialShare.name, initialShare.url);
+    void quickCapture(initialShare.name, initialShare.url, { silent: true });
   }, [store, initialShare, quickCapture]);
 
   /** Discover food around a point via Nominatim (the shipped near-me search). */
