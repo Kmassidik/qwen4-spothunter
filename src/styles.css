@@ -778,6 +778,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 8px;
   pointer-events: none;
 }
@@ -798,10 +799,20 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
 
 .mapactions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 
+/* Keep the top control row from colliding with the map label on narrow maps. */
+.maptop .maplabel { flex-shrink: 1; min-width: 0; }
+
 .mapactions .btn {
   background: color-mix(in srgb, var(--panel) 92%, transparent);
   backdrop-filter: blur(8px);
   box-shadow: var(--shadow-sm);
+}
+
+/* Drop-pin active state (now lives in the top bar). */
+.mapactions .btn[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-on);
 }
 
 .mapbottom {
@@ -946,10 +957,10 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
 
 .toast {
   /* Lives inside .maparea (position: relative), centered horizontally and
-     sitting above the floating bottom controls (drop-pin / hint) and the
-     detail card, so it never covers a clickable button. */
+     sitting above the detail card / bottom hint, so it never covers a
+     clickable control (all map controls now live in the top bar). */
   position: absolute;
-  bottom: 118px;
+  bottom: 64px;
   left: 50%;
   transform: translate(-50%, 12px);
   max-width: calc(100% - 32px);

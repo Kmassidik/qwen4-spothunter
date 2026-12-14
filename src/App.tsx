@@ -981,6 +981,9 @@ export default function App({ dbName }: AppProps) {
                 {discoverLoading ? '⌖ Finding food nearby…' : '⌖ SpotHunter · OpenStreetMap'}
               </span>
               <div className="mapactions">
+                <button type="button" className="btn" data-testid="drop-pin-btn" aria-pressed={addMode === 'map-pick'} onClick={() => setAddMode((m) => (m === 'map-pick' ? 'none' : 'map-pick'))}>
+                  {addMode === 'map-pick' ? '📍 Click the map…' : '📍 Drop a pin'}
+                </button>
                 <button type="button" className="btn" data-testid="refresh-nearby" onClick={handleRefreshNearby}>
                   ↻ Refresh nearby
                 </button>
@@ -991,15 +994,6 @@ export default function App({ dbName }: AppProps) {
             </div>
 
             <div className="mapbottom">
-              <button
-                type="button"
-                className="btn"
-                data-testid="drop-pin-btn"
-                aria-pressed={addMode === 'map-pick'}
-                onClick={() => setAddMode((m) => (m === 'map-pick' ? 'none' : 'map-pick'))}
-              >
-                {addMode === 'map-pick' ? '📍 Click the map to place the pin' : '📍 Drop a pin'}
-              </button>
               <span className="hint">Map data © OpenStreetMap contributors</span>
             </div>
 
